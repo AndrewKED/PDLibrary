@@ -108,6 +108,7 @@ type
     procedure UpdateSetButtons;
     procedure UpdateItemButtons;
     procedure LayoutColumns;
+    procedure LayoutColumnsWhenStyled(const attempt: Integer);
     function OptionsBarWidth(ABar: TControl): Single;
     procedure ApplySplitterConstraints;
     procedure ApplySplitterRatio(ARatio: Double);
@@ -137,6 +138,9 @@ uses
   FMX.Grid_Ops,
   Constants, Configuration, Data,
   SetEdit.Form, SelectPDFs.Form, PdfPreview.Form, NameSearch.Form;
+
+type
+  TOpenControl = class(TControl);
 
 {$R *.fmx}
 
@@ -354,17 +358,75 @@ begin
   // Parent panes may have a new width before the Align=Client grids report it.
   if pSets <> nil then
   begin
-    pSets.Repaint;
+    TOpenControl(pSets).Realign;
   end; // if
 
   if pPDFs <> nil then
   begin
-    pPDFs.Repaint;
+    TOpenControl(pPDFs).Realign;
+  end; // if
+
+  if sgSets <> nil then
+  begin
+    TOpenControl(sgSets).Realign;
+  end; // if
+
+  if sgPDFs <> nil then
+  begin
+    TOpenControl(sgPDFs).Realign;
   end; // if
 
   ResizeGridColumns(sgSets, [1]);
   ResizeGridColumns(sgPDFs, [7, 2, 2]);
 end; // LayoutColumns
+
+//***************************************************************************
+//
+// OPERATION : Size both grids once their styled viewport is known.
+//
+//             Until the grid style is applied (around first paint), the
+//             viewport is reported as the full grid width. The style border
+//             then narrows it by a few pixels, so columns sized earlier
+//             overflow and show a horizontal scrollbar. This re-queues
+//             itself until both viewports are narrower than their grids,
+//             or the attempt limit is reached, then lays out the columns.
+//
+// I/P       : attempt : Integer - Number of checks already made.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.LayoutColumnsWhenStyled(const attempt: Integer);
+const
+  MAX_ATTEMPTS = 40;
+  RETRY_MS = 25;
+
+var
+  unstyled: Boolean;
+  nextAttempt: Integer;
+
+begin
+  if csDestroying in ComponentState then
+  begin
+    Exit;
+  end; // if
+
+  nextAttempt := attempt + 1;
+  unstyled := (sgSets.ViewportSize.Width >= sgSets.Width - 0.5) or
+              (sgPDFs.ViewportSize.Width >= sgPDFs.Width - 0.5);
+  if unstyled and (attempt < MAX_ATTEMPTS) then
+  begin
+    TThread.ForceQueue(nil,
+      procedure
+      begin
+        LayoutColumnsWhenStyled(nextAttempt);
+      end, RETRY_MS);
+    Exit;
+  end; // if
+
+  ApplySplitterConstraints;
+  LayoutColumns;
+end; // LayoutColumnsWhenStyled
 
 //***************************************************************************
 //
@@ -722,6 +784,7 @@ begin
   begin
     UpdateListStatus;
     UpdateItemButtons;
+    LayoutColumns;
     Exit;
   end; // if
 
@@ -1124,6 +1187,7 @@ var
   newItemId: Int64;
   dlg: TfSelectPDF;
   row: Integer;
+  setName: string;
 
 begin
   setId := CurrentSetId;
@@ -1132,9 +1196,16 @@ begin
     Exit;
   end; // if
 
+  setName := '';
+  row := sgSets.Selected;
+  if (row >= 0) and (row < sgSets.RowCount) then
+  begin
+    setName := Trim(sgSets.Cells[0, row]);
+  end; // if
+
   dlg := TfSelectPDF.Create(Self);
   try
-    if not dlg.Execute(scoreId) then
+    if not dlg.Execute(setName, scoreId) then
     begin
       Exit;
     end; // if
@@ -1564,7 +1635,6 @@ begin
   begin
     ApplySplitterConstraints;
   end; // else
-  LayoutColumns;
   LoadSets(savedSetId);
 
   // Closing a modal (e.g. PDF preview) re-activates this form and reloads the
@@ -1573,6 +1643,8 @@ begin
   begin
     SelectSetItemById(keepItemId);
   end; // if
+
+  LayoutColumnsWhenStyled(0);
 end; // FormActivate
 
 //***************************************************************************
@@ -1586,8 +1658,20 @@ end; // FormActivate
 //***************************************************************************
 procedure TfManageSets.FormResize(Sender: TObject);
 begin
-  ApplySplitterConstraints;
-  LayoutColumns;
+  if not FSplitterReady then
+  begin
+    Exit;
+  end; // if
+
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      if csDestroying in ComponentState then
+      begin
+        Exit;
+      end; // if
+      LayoutColumnsWhenStyled(0);
+    end);
 end; // FormResize
 
 //***************************************************************************
@@ -1651,7 +1735,7 @@ end; // Splitter1Resize
 //***************************************************************************
 procedure TfManageSets.sgSetsResize(Sender: TObject);
 begin
-  if not FSplitterReady then
+  if (not FSplitterReady) or FApplyingSplitter then
   begin
     Exit;
   end; // if
@@ -1669,7 +1753,7 @@ end; // sgSetsResize
 //***************************************************************************
 procedure TfManageSets.sgPDFsResize(Sender: TObject);
 begin
-  if not FSplitterReady then
+  if (not FSplitterReady) or FApplyingSplitter then
   begin
     Exit;
   end; // if

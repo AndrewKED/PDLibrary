@@ -1,4 +1,4 @@
-unit ManagePDFs.Form;
+﻿unit ManagePDFs.Form;
 
 interface
 
@@ -135,7 +135,7 @@ uses
 {$ENDIF}
   FireDAC.Stan.Param, Data.DB,
   Constants, Configuration, Data,
-  PdfPreview.Form, NameSearch.Form,
+  PdfPreview.Form, NameSearch.Form, PDFAudioLinking.Form,
   Hash_Ops, FMX.Grid_Ops, Str_Ops, Character_Ops;
 
 {$R *.fmx}
@@ -511,6 +511,15 @@ begin
     FFilterCriteria.GenreSelected);
 end; // SaveFilterSettings
 
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
 procedure TfManagePDFs.LoadRecords(const selectId : Int64);
 var
   row : Integer;
@@ -604,9 +613,8 @@ begin
   sql :=
     'SELECT id, title, path, alternateTitle, notes, ' +
     'timeSignature, tempo, genre, composer, ' +
-    'CASE WHEN EXISTS (' +
-    '  SELECT 1 FROM linking WHERE linking.idScore = scores.id' +
-    ') THEN ''Yes'' ELSE ''No'' END AS audioAvailable ' +
+    '(SELECT COUNT(*) FROM linking WHERE linking.idScore = scores.id) ' +
+    'AS audioAvailable ' +
     'FROM scores';
   if whereSql <> '' then
   begin
@@ -669,8 +677,15 @@ begin
         DataModule1.query.FieldByName('title').AsString;
       sgFiles.Cells[1, row] := GenreName(recordDetails[row].Genre);
       sgFiles.Cells[2, row] := recordDetails[row].TimeSignature;
-      sgFiles.Cells[3, row] :=
-        DataModule1.query.FieldByName('audioAvailable').AsString;
+      if DataModule1.query.FieldByName('audioAvailable').AsInteger = 0 then
+      begin
+        sgFiles.Cells[3, row] := 'None';
+      end // if
+      else
+      begin
+        sgFiles.Cells[3, row] :=
+          IntToStr(DataModule1.query.FieldByName('audioAvailable').AsInteger);
+      end; // else
       if recordDetails[row].Id = selectId then
       begin
         selectRow := row;
@@ -694,8 +709,10 @@ begin
   begin
     sgFiles.Selected := -1;
   end; // else
+
   ShowSelectedRecord;
   UpdateListStatus;
+  LayoutFileColumns;
 end; // LoadRecords
 
 //***************************************************************************
@@ -748,27 +765,37 @@ end;
 
 //***************************************************************************
 //
-//  OPERATION :
+// OPERATION : Open the audio-link editor for the selected score.
 //
-//  I/P       :
+// I/P       : Sender : TObject - The Audio button.
 //
-//  O/P       :
+// O/P       : None
 //
 //***************************************************************************
 procedure TfManagePDFs.bAudioClick(Sender: TObject);
+var
+  row: Integer;
+  dlg: TfPDFAudioLinking;
+
 begin
   if editingRecord then
   begin
     Exit;
   end; // if
+  row := sgFiles.Selected;
+  if (row < 0) or (row >= Length(recordDetails)) then
+  begin
+    Exit;
+  end; // if
 
-//  fPDFAudioLink := TPDFAudioLink.Create(self);
-//  try
-//    fPDFAudioLink.ShowModal;
-//  finally
-//    PDFAudioLink.Free;
-//  end;
-end;
+  dlg := TfPDFAudioLinking.Create(Self);
+  try
+    dlg.Execute(recordDetails[row].Id, sgFiles.Cells[0, row]);
+  finally
+    FreeAndNil(dlg);
+  end; // try
+  LoadRecords(savedId);
+end; // bAudioClick
 
 //***************************************************************************
 //
@@ -1048,8 +1075,8 @@ end;
 
 procedure TfManagePDFs.bDeleteClick(Sender: TObject);
 begin
-  // this will delete the row and any link to an audio file.
-  // It will not delete the PDF or the audio file
+  // this will delete the row and any link to a audio file/s.
+  // It will not delete the actual PDF (or any linked the audio file/s)
   // The row can not be deleted if it is in a set
 end;
 

@@ -47,8 +47,8 @@ object fManagePDFs: TfManagePDFs
     OnSelChanged = sgFilesSelChanged
     OnCellClick = sgFilesCellClick
     OnCellDblClick = sgFilesCellDblClick
-    Viewport.Width = 1034.000000000000000000
-    Viewport.Height = 186.000000000000000000
+    Viewport.Width = 1054.000000000000000000
+    Viewport.Height = 211.000000000000000000
     object scTitle: TStringColumn
       HorzAlign = Center
       Header = 'Name (ascending alphabetically)'
@@ -369,8 +369,8 @@ object fManagePDFs: TfManagePDFs
       Size.Height = 111.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 8
-      Viewport.Width = 266.000000000000000000
-      Viewport.Height = 107.000000000000000000
+      Viewport.Width = 270.000000000000000000
+      Viewport.Height = 111.000000000000000000
     end
     object Name: TLabel
       Position.X = 20.000000000000000000

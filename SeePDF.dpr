@@ -22,7 +22,7 @@ uses
   File_Ops in '..\..\DUnits12\File_Ops.pas',
   Constants in 'Source\Constants.pas',
   Data in 'Source\Data.pas' {DataModule1: TDataModule},
-  ManageAudio.Form in 'source\ManageAudio.Form.pas' {fManageAudio},
+  SelectAudio.Form in 'source\SelectAudio.Form.pas' {fSelectAudio},
   Settings.Form in 'Source\Settings.Form.pas' {fSettings},
   Form_Ops in '..\..\DUnits12\Form_Ops.pas',
   Hash_Ops in '..\..\DUnits12\Hash_Ops.pas',
@@ -31,7 +31,7 @@ uses
   About.Form in 'source\About.Form.pas' {fAbout},
   App_Ops in '..\..\DUnits12\App_Ops.pas',
   Footswitch.Serial in 'source\Footswitch.Serial.pas',
-  ManageSets.Form in 'source\ManageSets.Form.pas' {fManageSets},
+  PDFAudioLinking.Form in 'source\PDFAudioLinking.Form.pas' {fPDFAudioLinking},
   SetEdit.Form in 'source\SetEdit.Form.pas' {fSetEdit},
   PlayAudio.Form in 'source\PlayAudio.Form.pas' {fPlayAudio},
   Score.Annotations in 'source\Score.Annotations.pas',
@@ -44,7 +44,10 @@ uses
   Character_Ops in '..\..\DUnits12\Character_Ops.pas',
   SelectPDFs.Form in 'source\SelectPDFs.Form.pas' {fSelectPDF},
   PdfPreview.Form in 'source\PdfPreview.Form.pas' {fPdfPreview},
-  ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs};
+  ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs},
+  ManageAudio.Form in 'source\ManageAudio.Form.pas' {fManageAudio},
+  ManageSets.Form in 'source\ManageSets.Form.pas' {fManageSets},
+  Form.Nested in 'source\Form.Nested.pas';
 
 {$R *.res}
 var
@@ -79,6 +82,8 @@ visible.
   Application.CreateForm(TfTextAnnotation, fTextAnnotation);
   Application.CreateForm(TfPDFFilter, fPDFFilter);
   Application.CreateForm(TfManagePDFs, fManagePDFs);
+  Application.CreateForm(TfManageAudio, fManageAudio);
+  Application.CreateForm(TfManageSets, fManageSets);
   Application.Run;
   end // if
   else

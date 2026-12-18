@@ -22,7 +22,7 @@ Last reviewed: 2026-12-15 (Manage Sets item ops done)
 |---------|-------------|--------|--------------------|-------|
 | `bDelete` | Delete | stub | Delete the selected score row and any audio link; do **not** delete files on disk; refuse if the score is used in a set | Comment in handler outlines the rules |
 | `bSearch` | Search | done | Free-text / find UI for the scores grid | 2026-12-15 — `NameSearch.Form` live match |
-| `bAudio` | Audio | stub | Open PDF↔audio linking UI | `TPDFAudioLink` create/show is commented out |
+| `bAudio` | Audio | done | Open PDF↔audio linking UI | 2026-12-17 — `PDFAudioLinking.Form` + `SelectAudio.Form` |
 
 ## Manage Audio (`ManageAudio.Form`)
 
@@ -67,7 +67,7 @@ Last reviewed: 2026-12-15 (Manage Sets item ops done)
 
 1. ~~**Manage Sets item ops** — Remove PDF, Move up, Move down~~ *(done 2026-12-15)*
 2. **Deletes** — Manage PDFs / Manage Audio delete with referential checks.
-3. **PDF ↔ audio link** — Manage PDFs `bAudio` / linking form.
+3. ~~**PDF ↔ audio link** — Manage PDFs `bAudio` / linking form~~ *(done 2026-12-17; playback-while-viewing still later)*
 4. ~~**Search** — wire `bSearch`~~ *(done 2026-12-15)*; **Filter** — enable Manage Sets / remaining filter work when criteria exist.
 5. **Play Audio repeat** — `sbRepeat`.
 6. **Manage Sets in-form Accept/Cancel** — only if Panel4 item-notes editing is still desired; otherwise remove or repurpose the controls.
@@ -98,3 +98,4 @@ Annotation tools on Main (**Shape**, **Move**, etc.) have real overlay behaviour
 | Date | Form | Control | Notes |
 |------|------|---------|-------|
 | 2026-12-15 | Manage Sets | `bMoveUp`, `bMoveDown`, `bRemovePDF` | Reorder via temp `itemOrder` swap; remove confirms and keeps score on disk |
+| 2026-12-17 | Manage PDFs | `bAudio` | Opens linking editor; add/remove/listen/notes for score-audio pairs |

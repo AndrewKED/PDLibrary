@@ -122,6 +122,7 @@ begin
     'idScore INTEGER NOT NULL,' +
     'idAudio INTEGER NOT NULL,' +
     'notes TEXT,' +
+    'defaultAudio INTEGER,' +
     'FOREIGN KEY (idScore) REFERENCES scores (id) ON DELETE RESTRICT,' +
     'FOREIGN KEY (idAudio) REFERENCES audio (id) ON DELETE RESTRICT,' +
     'UNIQUE (idScore, idAudio)' +

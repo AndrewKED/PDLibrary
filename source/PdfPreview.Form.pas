@@ -35,7 +35,9 @@ var
 implementation
 
 uses
-  System.IOUtils;
+  System.IOUtils,
+
+  FMX.StdCtrls;
 
 {$R *.fmx}
 
@@ -109,12 +111,18 @@ end; // EscapeCloseExecute
 //
 // OPERATION : Create the embedded Pdfium viewer control.
 //
+//             TPdfViewer's built-in page-index scrollbar is hidden, as in
+//             the main form, so the page image takes the full width.
+//
 // I/P       : Sender : TObject - The form being created.
 //
 // O/P       : None
 //
 //***************************************************************************
 procedure TfPdfPreview.FormCreate(Sender: TObject);
+var
+  i: Integer;
+
 begin
   SetupEscapeToClose;
   FFilePath := '';
@@ -122,6 +130,13 @@ begin
   FPdfViewer.Parent := Self;
   FPdfViewer.Align := TAlignLayout.Client;
   FPdfViewer.BackgroundColor := TAlphaColors.White;
+  for i := 0 to FPdfViewer.ControlsCount - 1 do
+  begin
+    if FPdfViewer.Controls[i] is TScrollBar then
+    begin
+      FPdfViewer.Controls[i].Visible := False;
+    end; // if
+  end; // for
 end; // FormCreate
 
 //***************************************************************************

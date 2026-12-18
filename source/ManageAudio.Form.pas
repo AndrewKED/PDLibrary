@@ -449,7 +449,9 @@ begin
   end // if
   else
     sgFiles.Selected := -1;
+
   ShowSelectedRecord;
+  LayoutFileColumns;
 end; // LoadRecords
 
 //***************************************************************************
@@ -679,12 +681,12 @@ end;
 //
 //  O/P       :
 //
-
+//***************************************************************************
 procedure TfManageAudio.bDeleteClick(Sender: TObject);
 begin
   // this will delete the row and any link to an audio file.
-  // It will not delete the PDF or the audio file
-  // The row can not be deleted if it is in a set
+  // It will not delete the audio file itself.
+  // The row can not be immediately deleted if it is linked to a PDF
 end;
 
 //***************************************************************************

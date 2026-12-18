@@ -1,0 +1,308 @@
+object fSelectAudio: TfSelectAudio
+  Left = 0
+  Top = 0
+  BorderIcons = [biSystemMenu]
+  BorderStyle = Single
+  Caption = 'Audio'
+  ClientHeight = 533
+  ClientWidth = 960
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  OnActivate = FormActivate
+  OnCreate = FormCreate
+  OnResize = FormResize
+  DesignerMasterStyle = 0
+  object OpenDialog: TOpenDialog
+    DefaultExt = 'mp3'
+    Filter = 'MP3 files (*.mp3)|*.mp3'
+    Title = 'Select audio file'
+    Left = 335
+    Top = 30
+  end
+  object sgFiles: TStringGrid
+    Align = Client
+    CanFocus = True
+    ClipChildren = True
+    Size.Width = 960.000000000000000000
+    Size.Height = 325.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.Font.Size = 16.000000000000000000
+    StyledSettings = [Family, Style, FontColor]
+    TabOrder = 1
+    Options = [ColLines, RowLines, RowSelect, AlwaysShowSelection, Tabs, Header, HeaderClick, AutoDisplacement]
+    OnHeaderClick = sgFilesHeaderClick
+    OnSelChanged = sgFilesSelChanged
+    OnCellClick = sgFilesCellClick
+    OnCellDblClick = sgFilesCellDblClick
+    Viewport.Width = 960.000000000000000000
+    Viewport.Height = 325.000000000000000000
+    object scTitle: TStringColumn
+      HorzAlign = Center
+      Header = 'Name (ascending alphabetically)'
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccChanter: TStringColumn
+      HorzAlign = Center
+      Header = 'Chanters'
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccBagpipes: TStringColumn
+      HorzAlign = Center
+      Header = 'Bagpipes'
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccDrums: TStringColumn
+      HorzAlign = Center
+      Header = 'Drums'
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccHarmonies: TStringColumn
+      HorzAlign = Center
+      Header = 'Harmonies'
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccOtherInstruments: TStringColumn
+      HorzAlign = Center
+      Header = 'Other Instruments'
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+  end
+  object pBottom: TPanel
+    Align = Bottom
+    Position.Y = 433.000000000000000000
+    Size.Width = 960.000000000000000000
+    Size.Height = 100.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 2
+    object pOptions: TPanel
+      Align = Client
+      Size.Width = 960.000000000000000000
+      Size.Height = 100.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+      object bSearch: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Search'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 100.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 3
+        Text = #61925
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bSearchClick
+      end
+      object bListen: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Listen'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 10.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 2
+        Text = #61515
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bListenClick
+      end
+      object sbFilter: TSpeedButton
+        StaysPressed = True
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Filter'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 190.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        ParentShowHint = False
+        ShowHint = True
+        Text = #57725
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        OnClick = sbFilterClick
+      end
+      object bAccept: TButton
+        Align = Right
+        StyledSettings = [Style, FontColor]
+        Hint = 'Accept'
+        Margins.Top = 10.000000000000000000
+        Margins.Right = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 780.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 1
+        Text = #61452
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bAcceptClick
+      end
+      object bCancel: TButton
+        Align = Right
+        Cancel = True
+        StyledSettings = [Style, FontColor]
+        Hint = 'Accept'
+        Margins.Top = 10.000000000000000000
+        Margins.Right = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 870.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 0
+        Text = #61453
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bCancelClick
+      end
+      object cbDefault: TCheckBox
+        Align = Left
+        Margins.Left = 10.000000000000000000
+        Position.X = 280.000000000000000000
+        Size.Width = 356.000000000000000000
+        Size.Height = 100.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 5
+        Text = 'This will be the default audio for this music score'
+      end
+    end
+  end
+  object gbDetails: TGroupBox
+    Align = Bottom
+    Margins.Left = 10.000000000000000000
+    Margins.Top = 10.000000000000000000
+    Margins.Right = 10.000000000000000000
+    Margins.Bottom = 10.000000000000000000
+    Position.X = 10.000000000000000000
+    Position.Y = 335.000000000000000000
+    Size.Width = 940.000000000000000000
+    Size.Height = 88.000000000000000000
+    Size.PlatformDefault = False
+    Text = ' Details '
+    TabOrder = 3
+    object eAlternateNames: TEdit
+      Touch.InteractiveGestures = [LongTap, DoubleTap]
+      TabOrder = 0
+      ReadOnly = True
+      Position.X = 135.000000000000000000
+      Position.Y = 20.000000000000000000
+      Size.Width = 356.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+    end
+    object memNotes: TMemo
+      Touch.InteractiveGestures = [Pan, LongTap, DoubleTap]
+      DataDetectorTypes = []
+      ReadOnly = True
+      Anchors = [akLeft, akTop, akRight]
+      Position.X = 580.000000000000000000
+      Position.Y = 20.000000000000000000
+      Size.Width = 341.000000000000000000
+      Size.Height = 51.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 2
+      Viewport.Width = 341.000000000000000000
+      Viewport.Height = 51.000000000000000000
+    end
+    object Label1: TLabel
+      Position.X = 15.000000000000000000
+      Position.Y = 23.000000000000000000
+      Size.Width = 111.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Alternative name/s'
+      TabOrder = 4
+    end
+    object Label4: TLabel
+      Position.X = 525.000000000000000000
+      Position.Y = 23.000000000000000000
+      Size.Width = 41.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Notes'
+      TabOrder = 5
+    end
+    object Label6: TLabel
+      Position.X = 15.000000000000000000
+      Position.Y = 53.000000000000000000
+      Size.Width = 111.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Performer/s'
+      TabOrder = 3
+    end
+    object ePerformer: TEdit
+      Touch.InteractiveGestures = [LongTap, DoubleTap]
+      TabOrder = 1
+      ReadOnly = True
+      Position.X = 135.000000000000000000
+      Position.Y = 50.000000000000000000
+      Size.Width = 356.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+    end
+  end
+end

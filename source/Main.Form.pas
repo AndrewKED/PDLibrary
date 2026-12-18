@@ -1,4 +1,4 @@
-﻿{*******************************************************************************
+{*******************************************************************************
   Unit: Main.Form
 
   FMX port of the VCL score viewer shell.
@@ -115,6 +115,7 @@ type
     procedure OnPdfViewerPageChanged(Sender: TObject);
     procedure OpenSettings;
     procedure AboutInfo;
+    procedure ShowStartupAbout;
     procedure ManagePDFs;
     procedure ManageAudio;
     procedure ManageSets;
@@ -288,8 +289,8 @@ end; // AnnotationsChanged
 
 //***************************************************************************
 //
-// OPERATION : Finish startup once the form has a real client size, then open
-//             any PDF passed on the command line.
+// OPERATION : Finish startup once the form has a real client size, show the
+//             About splash, then open any PDF passed on the command line.
 //
 // I/P       : Sender : TObject - The form.
 //
@@ -304,7 +305,7 @@ begin
   end; // if
 
   FStartupReady := True;
-  // Defer so the first layout/resize finishes before Pdfium starts rendering.
+  // Defer so the first layout/resize finishes before the splash and Pdfium.
   TThread.ForceQueue(nil,
     procedure
     begin
@@ -312,6 +313,7 @@ begin
       begin
         Exit;
       end; // if
+      ShowStartupAbout;
       ProcessCommandLineParams;
     end);
 end; // FormShow
@@ -443,6 +445,37 @@ end;
 //  O/P       :
 //
 //***************************************************************************
+//***************************************************************************
+//
+// OPERATION : Show the About form as a startup splash for about 3 seconds.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ShowStartupAbout;
+begin
+  if not Assigned(fAbout) then
+  begin
+    fAbout := TfAbout.Create(Self);
+  end; // if
+  try
+    fAbout.ShowAsSplash(3000);
+  finally
+    FreeAndNil(fAbout);
+  end; // try
+end; // ShowStartupAbout
+
+//***************************************************************************
+//
+// OPERATION : Show the About form from the menu until the user dismisses it.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
 procedure TfMain.AboutInfo;
 begin
   if (not Assigned(fAbout)) then
@@ -454,7 +487,7 @@ begin
   finally
     FreeAndNil(fAbout);
   end; // try
-end;
+end; // AboutInfo
 
 //***************************************************************************
 //
@@ -1040,17 +1073,32 @@ end; // cpDrvReceiveData
 //
 // OPERATION : Create the FMX PDF viewer and the tap/swipe page-turn hook.
 //
+//             TPdfViewer always adds a right-aligned page-index scrollbar
+//             as a child control. Pages are turned by footswitch, keys and
+//             touch, so that bar is hidden and the page image takes the
+//             full width.
+//
 // I/P       : None
 //
 // O/P       : None
 //
 //***************************************************************************
 procedure TfMain.CreatePdfViewer;
+var
+  i: Integer;
+
 begin
   FPdfViewer := TPdfViewer.Create(Self);
   FPdfViewer.Parent := Self;
   FPdfViewer.Align := TAlignLayout.Client;
   FPdfViewer.BackgroundColor := TAlphaColors.White;
+  for i := 0 to FPdfViewer.ControlsCount - 1 do
+  begin
+    if FPdfViewer.Controls[i] is TScrollBar then
+    begin
+      FPdfViewer.Controls[i].Visible := False;
+    end; // if
+  end; // for
   FPdfViewer.OnPageChanged := OnPdfViewerPageChanged;
   FPdfViewer.OnClick := OnPdfViewerPageChanged;
   FPdfViewer.SendToBack;

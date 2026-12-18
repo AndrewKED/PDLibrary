@@ -1,0 +1,278 @@
+object fPDFAudioLinking: TfPDFAudioLinking
+  Left = 0
+  Top = 0
+  BorderIcons = [biSystemMenu]
+  BorderStyle = Single
+  Caption = 'PDF audio links'
+  ClientHeight = 533
+  ClientWidth = 1054
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  OnActivate = FormActivate
+  OnCreate = FormCreate
+  OnClose = FormClose
+  OnDestroy = FormDestroy
+  OnResize = FormResize
+  DesignerMasterStyle = 0
+  object OpenDialog: TOpenDialog
+    DefaultExt = 'pdf'
+    Filter = 'PDF files (*.pdf)|*.pdf'
+    Title = 'Select PDF file'
+    Left = 335
+    Top = 30
+  end
+  object lblListStatus: TLabel
+    Align = Top
+    StyledSettings = [Family, Style, FontColor]
+    Size.Width = 1054.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.HorzAlign = Center
+    TabOrder = 0
+  end
+  object pPDFs: TPanel
+    Align = Client
+    Size.Width = 1054.000000000000000000
+    Size.Height = 509.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 2
+    object pPDFOptions: TPanel
+      Align = Bottom
+      Position.Y = 429.000000000000000000
+      Size.Width = 1054.000000000000000000
+      Size.Height = 80.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+      object bAddPDF: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Add audio'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 80.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 4
+        Text = '+'
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bAddPDFClick
+      end
+      object bListen: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Listen'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 10.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 2
+        Text = #61515
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bListenClick
+      end
+      object Panel4: TPanel
+        Align = Right
+        Position.X = 527.000000000000000000
+        Size.Width = 189.000000000000000000
+        Size.Height = 100.000000000000000000
+        Size.PlatformDefault = False
+        Visible = False
+        TabOrder = 1
+        object Button6: TButton
+          Align = Right
+          StyledSettings = [Style, FontColor]
+          Hint = 'Accept'
+          Margins.Top = 10.000000000000000000
+          Margins.Right = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 49.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 80.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 1
+          Text = #61452
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bAcceptClick
+        end
+        object Button7: TButton
+          Align = Right
+          Cancel = True
+          StyledSettings = [Style, FontColor]
+          Hint = 'Accept'
+          Margins.Top = 10.000000000000000000
+          Margins.Right = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 119.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 80.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 0
+          Text = #61453
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bCancelClick
+        end
+      end
+      object bRemovePDF: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Remove audio'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 150.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 3
+        Text = #61944
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bRemovePDFClick
+      end
+    end
+    object gbPDFNotes: TGroupBox
+      Align = Bottom
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 10.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Position.X = 10.000000000000000000
+      Position.Y = 325.000000000000000000
+      Size.Width = 1034.000000000000000000
+      Size.Height = 94.000000000000000000
+      Size.PlatformDefault = False
+      Text = ' Link notes '
+      TabOrder = 2
+      object memNotes: TMemo
+        Touch.InteractiveGestures = [Pan, LongTap, DoubleTap]
+        DataDetectorTypes = []
+        Align = Client
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 25.000000000000000000
+        Margins.Right = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Size.Width = 1014.000000000000000000
+        Size.Height = 59.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 0
+        Viewport.Width = 1014.000000000000000000
+        Viewport.Height = 59.000000000000000000
+      end
+    end
+    object sgFiles: TStringGrid
+      Align = Client
+      CanFocus = True
+      ClipChildren = True
+      Size.Width = 1054.000000000000000000
+      Size.Height = 315.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.Font.Size = 16.000000000000000000
+      StyledSettings = [Family, Style, FontColor]
+      TabOrder = 1
+      Options = [ColLines, RowLines, RowSelect, AlwaysShowSelection, Tabs, Header, HeaderClick, AutoDisplacement]
+      OnHeaderClick = sgFilesHeaderClick
+      OnSelChanged = sgFilesSelChanged
+      Viewport.Width = 1054.000000000000000000
+      Viewport.Height = 315.000000000000000000
+      object scTitle: TStringColumn
+        HorzAlign = Center
+        Header = 'Name (ascending alphabetically)'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+      end
+      object ccDefault: TCheckColumn
+        Header = 'Default'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        ReadOnly = True
+      end
+      object ccChanter: TStringColumn
+        HorzAlign = Center
+        Header = 'Chanters'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+      end
+      object ccBagpipes: TStringColumn
+        HorzAlign = Center
+        Header = 'Bagpipes'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+      end
+      object ccDrums: TStringColumn
+        HorzAlign = Center
+        Header = 'Drums'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+      end
+      object ccHarmonies: TStringColumn
+        HorzAlign = Center
+        Header = 'Harmonies'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+      end
+      object ccOtherInstruments: TStringColumn
+        HorzAlign = Center
+        Header = 'Other Instruments'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+      end
+    end
+  end
+end

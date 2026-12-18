@@ -31,20 +31,13 @@ type
     bAccept: TButton;
     bCancel: TButton;
     gbDetails: TGroupBox;
-    eName: TEdit;
     eAlternateNames: TEdit;
     memNotes: TMemo;
-    Name: TLabel;
     Label1: TLabel;
     Label4: TLabel;
-    Label5: TLabel;
-    eTimeSignature: TEdit;
-    Label3: TLabel;
-    cbGenre: TComboBox;
     Label6: TLabel;
     eComposer: TEdit;
-    Label7: TLabel;
-    eTempo: TEdit;
+    scTempo: TStringColumn;
     procedure FormActivate(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
@@ -60,6 +53,7 @@ type
     procedure cbGenrePopup(Sender: TObject);
     procedure bSearchClick(Sender: TObject);
   private
+    { Private declarations }
     type
       TRecordDetail = record
         Id: Int64;
@@ -85,7 +79,6 @@ type
       FPrevOnPreview: TPDFFilterCriteriaEvent;
       FPrevOnAccepted: TPDFFilterCriteriaEvent;
       FPrevOnCancelled: TNotifyEvent;
-    procedure SelectGenre(const genreId: Integer);
     procedure LoadRecords(const selectId: Int64);
     procedure ShowSelectedRecord;
     procedure UpdateFilterButton;
@@ -105,7 +98,7 @@ type
   public
     property SelectedScoreId: Int64 read FSelectedScoreId;
     property SelectedFilePath: string read FSelectedFilePath;
-    function Execute(out AScoreId: Int64): Boolean;
+    function Execute(const ASetName: string; out AScoreId: Int64): Boolean;
   end;
 
 var
@@ -116,36 +109,11 @@ implementation
 uses
   System.IOUtils,
   FireDAC.Stan.Param, Data.DB,
-  Constants, Configuration, Data,
+  Constants, Configuration, Data, Form.Nested,
   FMX.Grid_Ops, Str_Ops, Character_Ops,
   PdfPreview.Form, NameSearch.Form;
 
 {$R *.fmx}
-
-//***************************************************************************
-//
-// OPERATION : Select the genre combo item that matches the stored value.
-//
-// I/P       : genreId : Integer - Genre id from scores.genre.
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfSelectPDF.SelectGenre(const genreId: Integer);
-var
-  i: Integer;
-
-begin
-  cbGenre.ItemIndex := 0;
-  for i := 0 to cbGenre.Items.Count - 1 do
-  begin
-    if NativeInt(cbGenre.Items.Objects[i]) = genreId then
-    begin
-      cbGenre.ItemIndex := i;
-      Exit;
-    end; // if
-  end; // for
-end; // SelectGenre
 
 //***************************************************************************
 //
@@ -164,24 +132,16 @@ begin
   row := sgFiles.Selected;
   if (row < 0) or (row >= Length(recordDetails)) then
   begin
-    eName.Text := '';
     eAlternateNames.Text := '';
-    eTimeSignature.Text := '';
-    eTempo.Text := '';
     eComposer.Text := '';
-    cbGenre.ItemIndex := 0;
     memNotes.Text := '';
     UpdateAcceptEnabled;
     Exit;
   end; // if
 
-  eName.Text := sgFiles.Cells[0, row];
   eAlternateNames.Text := recordDetails[row].AlternateTitle;
-  eTimeSignature.Text := recordDetails[row].TimeSignature;
-  eTempo.Text := recordDetails[row].Tempo;
   eComposer.Text := recordDetails[row].Composer;
   memNotes.Text := recordDetails[row].Notes;
-  SelectGenre(recordDetails[row].Genre);
   UpdateAcceptEnabled;
 end; // ShowSelectedRecord
 
@@ -552,6 +512,7 @@ begin
   end; // else
   ShowSelectedRecord;
   UpdateListStatus;
+  LayoutFileColumns;
 end; // LoadRecords
 
 //***************************************************************************
@@ -650,16 +611,20 @@ end; // AcceptSelection
 //
 // OPERATION : Show this form modally and return the chosen scores.id.
 //
-// I/P       : AScoreId : Int64 - Receives the selected id when Result is True.
+// I/P       : ASetName : string - Parent set name for the caption.
+//
+//             AScoreId : Int64 - Receives the selected id when Result is True.
 //
 // O/P       : Boolean - True when the user accepted a row.
 //
 //***************************************************************************
-function TfSelectPDF.Execute(out AScoreId: Int64): Boolean;
+function TfSelectPDF.Execute(const ASetName: string; out AScoreId: Int64): Boolean;
 begin
   FSelectedScoreId := 0;
   FSelectedFilePath := '';
   AScoreId := 0;
+  Caption := NestedFormCaption('Select PDF file', ASetName);
+  ApplyNestedFormLayout(Self, 1);
   Result := ShowModal = mrOk;
   if Result then
   begin
@@ -704,7 +669,7 @@ end; // GenreName
 //***************************************************************************
 procedure TfSelectPDF.LayoutFileColumns;
 begin
-  ResizeGridColumns(sgFiles, [7, 2, 2]);
+  ResizeGridColumns(sgFiles, [7, 2, 2, 2]);
 end; // LayoutFileColumns
 
 //***************************************************************************
@@ -760,22 +725,8 @@ begin
   sortFwd := True;
   savedId := 0;
 
-  eName.ReadOnly := True;
-  eAlternateNames.ReadOnly := True;
-  eTimeSignature.ReadOnly := True;
-  eTempo.ReadOnly := True;
-  eComposer.ReadOnly := True;
-  memNotes.ReadOnly := True;
-  cbGenre.Enabled := False;
-
   bSearch.Enabled := True;
   bCancel.Hint := 'Cancel';
-
-  cbGenre.Items.Clear;
-  for n := Low(TUNE_TYPES) to High(TUNE_TYPES) do
-  begin
-    cbGenre.Items.AddObject(TUNE_TYPES[n].name, TObject(TUNE_TYPES[n].id));
-  end; // for
 
   if fPDFFilter <> nil then
   begin
