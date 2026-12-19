@@ -20,7 +20,7 @@ type
   private
     { Private declarations }
     procedure Connect;
-    procedure CreateTables;
+    procedure UpgradeDatabase;
 
   public
     { Public declarations }
@@ -32,8 +32,9 @@ var
 implementation
 
 uses
-  System.IOUtils,
-  Constants;
+  System.IOUtils, FMX.DialogService.Sync,
+
+  Constants, Migrations;
 
 {%CLASSGROUP 'FMX.Controls.TControl'}
 
@@ -66,139 +67,33 @@ end; // Connect
 
 //***************************************************************************
 //
-// OPERATION : Create the content tables, indexes, and foreign keys when
- //             they are not already present.
+// OPERATION : Bring the database schema up to date (see Migrations.pas).
 //
-// I/P : None
+//             If the upgrade fails, or the database belongs to a newer
+//             version of the program, the reason is shown and the program
+//             stops: it must not run against a database it does not
+//             understand.
 //
-// O/P : None
+// I/P       : None
+//
+// O/P       : None
 //
 //***************************************************************************
-procedure TDataModule1.CreateTables;
+procedure TDataModule1.UpgradeDatabase;
 begin
-  // Pieces / scores / PDFs
+  try
+    MigrateDatabase(connection);
+  except
+    on E: Exception do
+    begin
+      TDialogServiceSync.ShowMessage(
+        PROGRAM_NAME + ' cannot open its database.' + sLineBreak +
+        sLineBreak + E.Message);
+      Halt(1);
+    end; // on
+  end; // try
+end; // UpgradeDatabase
 
-  // add speed (pbm) as TEXT
-
-  connection.ExecSQL(
-    'CREATE TABLE IF NOT EXISTS scores (' +
-    'id INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    'title TEXT NOT NULL CHECK (length(trim(title)) > 0),' +
-    'alternateTitle TEXT,' +
-    'fileHash TEXT NOT NULL CHECK (length(trim(fileHash)) > 0),' +
-    'timeSignature TEXT,' +
-    'path TEXT NOT NULL CHECK (length(trim(path)) > 0),' +
-    'genre INTEGER CHECK (genre IS NULL OR genre >= 0),' +
-    'composer TEXT,' +
-    'pageCount INTEGER CHECK (pageCount IS NULL OR pageCount >= 0),' +
-    'notes TEXT,' +
-    'annotations TEXT,' +
-    'tempo TEXT' +
-    ')'
-  );
-
-  // Audio files
-  connection.ExecSQL(
-    'CREATE TABLE IF NOT EXISTS audio (' +
-    'id INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    'title TEXT NOT NULL CHECK (length(trim(title)) > 0),' +
-    'fileHash TEXT NOT NULL CHECK (length(trim(fileHash)) > 0),' +
-    'path TEXT NOT NULL CHECK (length(trim(path)) > 0),' +
-    'alternateTitle TEXT,' +
-    'performer TEXT,' +
-    'chanter BOOLEAN,' +
-    'pipes BOOLEAN,' +
-    'drums BOOLEAN,' +
-    'harmonies BOOLEAN,' +
-    'otherInstruments BOOLEAN,' +
-    'notes TEXT' +
-    ')'
-  );
-
-  // Score / audio linkage
-  connection.ExecSQL(
-    'CREATE TABLE IF NOT EXISTS linking (' +
-    'id INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    'idScore INTEGER NOT NULL,' +
-    'idAudio INTEGER NOT NULL,' +
-    'notes TEXT,' +
-    'defaultAudio INTEGER,' +
-    'FOREIGN KEY (idScore) REFERENCES scores (id) ON DELETE RESTRICT,' +
-    'FOREIGN KEY (idAudio) REFERENCES audio (id) ON DELETE RESTRICT,' +
-    'UNIQUE (idScore, idAudio)' +
-    ')'
-  );
-
-  // One page-turn schedule per score/audio link
-  connection.ExecSQL(
-    'CREATE TABLE IF NOT EXISTS audio_page_turns (' +
-    'id INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    'idLinking INTEGER NOT NULL,' +
-    'FOREIGN KEY (idLinking) REFERENCES linking (id) ON DELETE CASCADE,' +
-    'UNIQUE (idLinking)' +
-    ')'
-  );
-
-  // Timed page-turn points within a schedule (seconds into the audio)
-  connection.ExecSQL(
-    'CREATE TABLE IF NOT EXISTS audio_page_turn_points (' +
-    'id INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    'idAudioPageTurn INTEGER NOT NULL,' +
-    'turnTime REAL NOT NULL CHECK (turnTime >= 0),' +
-    'FOREIGN KEY (idAudioPageTurn) REFERENCES audio_page_turns (id) ' +
-    'ON DELETE CASCADE' +
-    ')'
-  );
-
-  // Sets
-  connection.ExecSQL(
-    'CREATE TABLE IF NOT EXISTS sets (' +
-    'id INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    'name TEXT NOT NULL CHECK (length(trim(name)) > 0),' +
-    'notes TEXT' +
-    ')'
-  );
-
-  // Set items: either a score, or a score+audio link
-  connection.ExecSQL(
-    'CREATE TABLE IF NOT EXISTS set_items (' +
-    'id INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    'idSet INTEGER NOT NULL,' +
-    'idScore INTEGER,' +
-    'idLinking INTEGER,' +
-    'itemOrder INTEGER NOT NULL CHECK (itemOrder >= 0),' +
-    'notes TEXT,' +
-    'FOREIGN KEY (idSet) REFERENCES sets (id) ON DELETE CASCADE,' +
-    'FOREIGN KEY (idScore) REFERENCES scores (id) ON DELETE RESTRICT,' +
-    'FOREIGN KEY (idLinking) REFERENCES linking (id) ON DELETE RESTRICT,' +
-    'CHECK (' +
-    '  (idScore IS NOT NULL AND idLinking IS NULL) OR ' +
-    '  (idScore IS NULL AND idLinking IS NOT NULL)' +
-    '),' +
-    'UNIQUE (idSet, itemOrder)' +
-    ')'
-  );
-
-  connection.ExecSQL(
-    'CREATE INDEX IF NOT EXISTS ix_scores_fileHash ON scores (fileHash)');
-  connection.ExecSQL(
-    'CREATE INDEX IF NOT EXISTS ix_scores_title ON scores (title COLLATE NOCASE)');
-  connection.ExecSQL(
-    'CREATE INDEX IF NOT EXISTS ix_audio_fileHash ON audio (fileHash)');
-  connection.ExecSQL(
-    'CREATE INDEX IF NOT EXISTS ix_audio_title ON audio (title COLLATE NOCASE)');
-  connection.ExecSQL(
-    'CREATE INDEX IF NOT EXISTS ix_linking_idScore ON linking (idScore)');
-  connection.ExecSQL(
-    'CREATE INDEX IF NOT EXISTS ix_linking_idAudio ON linking (idAudio)');
-  connection.ExecSQL(
-    'CREATE INDEX IF NOT EXISTS ix_audio_page_turn_points_parent ' +
-    'ON audio_page_turn_points (idAudioPageTurn, turnTime)');
-  connection.ExecSQL(
-    'CREATE INDEX IF NOT EXISTS ix_set_items_idSet ON set_items (idSet, itemOrder)');
-  connection.ExecSQL(
-    'CREATE INDEX IF NOT EXISTS ix_sets_name ON sets (name COLLATE NOCASE)');
-end; // CreateTables
 //***************************************************************************
 //
 //  OPERATION :
@@ -211,7 +106,7 @@ end; // CreateTables
 procedure TDataModule1.DataModuleCreate(Sender: TObject);
 begin
   Connect;
-  CreateTables;
+  UpgradeDatabase;
 end;
 
 end.

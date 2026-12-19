@@ -47,7 +47,11 @@ uses
   ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs},
   ManageAudio.Form in 'source\ManageAudio.Form.pas' {fManageAudio},
   ManageSets.Form in 'source\ManageSets.Form.pas' {fManageSets},
-  Form.Nested in 'source\Form.Nested.pas';
+  Form.Nested in 'source\Form.Nested.pas',
+  Audio.Transport in 'source\Audio.Transport.pas',
+  Metronome.Transport in 'source\Metronome.Transport.pas',
+  Migrations in 'source\Migrations.pas',
+  DBMigration_Ops in '..\..\DUnits12\DBMigration_Ops.pas';
 
 {$R *.res}
 var

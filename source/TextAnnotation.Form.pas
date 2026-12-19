@@ -52,6 +52,7 @@ type
   private
     FTextColor: TAlphaColor;
     FDefaultsApplied: Boolean;
+    FSelectOnShow: Boolean;
     procedure ApplyMemoStyle;
     procedure ApplyChromeColour;
     procedure AdjustFontSize(ADelta: Single);
@@ -108,6 +109,7 @@ end; // FocusMemo
 procedure TfTextAnnotation.FormCreate(Sender: TObject);
 begin
   FDefaultsApplied := False;
+  FSelectOnShow := False;
   sbBold.StaysPressed := True;
   sbItalic.StaysPressed := True;
   sbUnderline.StaysPressed := True;
@@ -126,7 +128,9 @@ end; // FormCreate
 
 //***************************************************************************
 //
-// OPERATION : Focus the memo whenever the dialog becomes active.
+// OPERATION : Focus the memo whenever the dialog becomes active. The first
+//             activation after Execute also selects the whole text, so that
+//             typing replaces the retained text.
 //
 // I/P       : Sender : TObject - The form.
 //
@@ -136,6 +140,21 @@ end; // FormCreate
 procedure TfTextAnnotation.FormActivate(Sender: TObject);
 begin
   FocusMemo;
+  if FSelectOnShow then
+  begin
+    FSelectOnShow := False;
+    memEntry.SelectAll;
+    // Focus handling can move the caret after activation; select again once
+    // the form has settled, so immediate typing replaces the previous text.
+    TThread.ForceQueue(nil,
+      procedure
+      begin
+        if not (csDestroying in ComponentState) then
+        begin
+          memEntry.SelectAll;
+        end; // if
+      end);
+  end; // if
 end; // FormActivate
 
 //***************************************************************************
@@ -250,6 +269,7 @@ begin
   ApplyChromeColour;
   ApplyMemoStyle;
   FocusMemo;
+  FSelectOnShow := True;
 
   Result := (ShowModal = mrOk) and (Trim(memEntry.Text) <> '');
 end; // Execute

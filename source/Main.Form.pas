@@ -1,4 +1,4 @@
-{*******************************************************************************
+﻿{*******************************************************************************
   Unit: Main.Form
 
   FMX port of the VCL score viewer shell.
@@ -27,8 +27,8 @@ uses
   Pdf.Markup.Overlay,
   Score.Annotations,
   CPDrv,
-  Footswitch.Serial,
-  FMX.Media, FMX.ListBox;
+  Footswitch.Serial, Audio.Transport, Metronome.Transport,
+  FMX.Media, FMX.ListBox, FMX.Layouts;
 
 type
   TSetSessionItem = record
@@ -37,19 +37,23 @@ type
     Title: string;
   end;
 
+  // The tool bar currently shown under the right menu (at most one at a time).
+  TToolbarKind = (tkNone, tkAnnotations, tkMetronome, tkPlayAudio);
+
   TfMain = class(TForm)
     StatusBar: TStatusBar;
     StatusLabel: TLabel;
-    bMenu: TButton;
+    bOpenLeftMenu: TButton;
     OpenDialog: TOpenDialog;
     cpDrv: TCommPortDriver;
     timEvents: TTimer;
     MediaPlayer1: TMediaPlayer;
     tbAnnotations: TToolBar;
-    bCloseTools: TButton;
+    bCloseAnnotations: TButton;
+    lAnnotationTools: TLayout;
     bEraseAll: TButton;
     sbPen: TSpeedButton; sbErase: TSpeedButton;
-    bAnnotate: TButton;
+    bOpenRightMenu: TButton;
     bUndo: TButton;
     bRedo: TButton;
     sbText: TSpeedButton;
@@ -57,26 +61,87 @@ type
     sbShape: TSpeedButton;
     sbColour: TButton;
     sbOpacity: TButton;
+    pLeftMenu: TPanel;
+    bPDFs: TButton;
+    bSets: TButton;
+    bSettings: TButton;
+    bAbout: TButton;
+    bExit: TButton;
+    bAudio: TButton;
+    Label1: TLabel;
+    Label2: TLabel;
+    Label3: TLabel;
+    Label4: TLabel;
+    Label5: TLabel;
+    Label6: TLabel;
+    pRightMenu: TPanel;
+    bAnnotate: TButton;
+    bPlayAudio: TButton;
+    bBWW: TButton;
+    bMetronome: TButton;
+    Label7: TLabel;
+    Label8: TLabel;
+    Label9: TLabel;
+    Label10: TLabel;
+    tbMetronome: TToolBar;
+    bCloseMetronome: TButton;
+    tbPlayAudio: TToolBar;
+    bClosePlayAudio: TButton;
+    lAudioTitle: TLabel;
+    lAudioTools: TLayout;
+    bAudioPlayPause: TButton;
+    bAudioStop: TButton;
+    bAudioFromStart: TButton;
+    sbAudioRepeat: TSpeedButton;
+    tbAudioPosition: TTrackBar;
+    lAudioTime: TLabel;
+    lAnnotationsTitle: TLabel;
+    lMetronomeTitle: TLabel;
+    lMetronomeTools: TLayout;
+    bMetroPlay: TButton;
+    bMetroStop: TButton;
+    bMetroMinus: TButton;
+    tbMetroTempo: TTrackBar;
+    bMetroPlus: TButton;
+    lMetroTempo: TLabel;
+    bImport: TButton;
+    Label11: TLabel;
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
-    procedure bMenuClick(Sender: TObject);
+    procedure bOpenLeftMenuClick(Sender: TObject);
     procedure cpDrvReceiveData(Sender: TObject; DataPtr: Pointer;
       DataSize: DWORD);
     procedure sbPenClick(Sender: TObject);
     procedure sbEraseClick(Sender: TObject);
     procedure sbTextClick(Sender: TObject);
     procedure bEraseAllClick(Sender: TObject);
-    procedure bCloseToolsClick(Sender: TObject);
-    procedure bAnnotateClick(Sender: TObject);
+    procedure bCloseAnnotationsClick(Sender: TObject);
+    procedure bOpenRightMenuClick(Sender: TObject);
     procedure bUndoClick(Sender: TObject);
     procedure bRedoClick(Sender: TObject);
     procedure sbMoveClick(Sender: TObject);
     procedure sbShapeClick(Sender: TObject);
     procedure sbColourClick(Sender: TObject);
     procedure sbOpacityClick(Sender: TObject);
+    procedure bPDFsClick(Sender: TObject);
+    procedure bSetsClick(Sender: TObject);
+    procedure bAudioClick(Sender: TObject);
+    procedure bSettingsClick(Sender: TObject);
+    procedure bAboutClick(Sender: TObject);
+    procedure bExitClick(Sender: TObject);
+    procedure bAnnotateClick(Sender: TObject);
+    procedure bPlayAudioClick(Sender: TObject);
+    procedure bMetronomeClick(Sender: TObject);
+    procedure bCloseMetronomeClick(Sender: TObject);
+    procedure bClosePlayAudioClick(Sender: TObject);
+    procedure bBWWClick(Sender: TObject);
+    procedure bImportClick(Sender: TObject);
   private
     annotating : Boolean;
+    FActiveToolbar: TToolbarKind;
+    FAudio: TAudioTransport;
+    FMetronome: TMetronomeTransport;
     FPdfViewer: TPdfViewer;
     FCurrentPdfPath: string;
     FPageTurn: TPdfPageTurnTouch;
@@ -92,7 +157,19 @@ type
     FSetItemIndex: Integer;
     FStartupReady: Boolean;
     FLoadingPdf: Boolean;
+    FKeepAudioToolbar: Boolean;
+    FKeepAnnotatingToolbar: Boolean;
     procedure SetAnnotating;
+    procedure ShowToolbar(const AKind: TToolbarKind);
+    procedure UpdateToolbarVisibility;
+    procedure HideLeftMenu;
+    procedure HideRightMenu;
+    function CurrentScoreId: Int64;
+    function LinkedAudioCount: Integer;
+    function ResolveDefaultAudio(out APath: string;
+      out ATitle: string; const ASilent: Boolean = False): Boolean;
+    procedure SwitchAudioToCurrentPdf(const AAutoPlay: Boolean);
+    procedure UpdatePlayAudioButton;
     procedure CreatePdfViewer;
     procedure CreateMarkupOverlay;
     procedure MarkupTextPlace(Sender: TObject;
@@ -125,7 +202,10 @@ type
     procedure ClearSetSession;
     function InSetSession: Boolean;
     procedure OpenStandalonePdf(const AFilePath: string);
-    procedure OpenSetSession(const ASetId: Int64);
+    procedure OpenSetSession(const ASetId: Int64;
+      const AStartIndex: Integer = 0);
+    procedure SaveLastSession;
+    procedure RestoreLastSession;
     procedure LoadSetItemAt(AIndex: Integer; AGoToLastPage: Boolean);
     procedure TurnPerformancePage(ADelta: Integer);
     procedure GoToSetBoundary(AToEnd: Boolean);
@@ -137,7 +217,7 @@ type
       out AFullPath: string): Boolean;
   protected
     procedure LoadPdfFile(const AFilePath: string);
-    procedure ProcessCommandLineParams;
+    function ProcessCommandLineParams: Boolean;
   public
     procedure DragOver(const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation); override;
@@ -154,7 +234,7 @@ uses
   Data.DB,
   FireDAC.Stan.Param,
   Configuration, Data,
-  Menu.Form, Settings.Form,
+  Settings.Form,
   ManagePDFs.Form, ManageAudio.Form, ManageSets.Form,
   About.Form, TextAnnotation.Form, Opacity.Form, Colour.Form,
   Font_Ops, Form_Ops;
@@ -177,6 +257,9 @@ begin
 
 //  LoadResourceFont('FA_6_PRO_SOLID');
 
+  pLeftMenu.Visible := FALSE;
+  pRightMenu.Visible := FALSE;
+
   LoadFormSizePosition(self, progConfig, 'Main\Form');
 
   FCurrentPdfPath := '';
@@ -195,6 +278,14 @@ begin
   FFoot.OnPedal := FootPedal;
   FFoot.OnStatusChanged := FootStatusChanged;
   FFoot.Start;
+
+  FAudio := TAudioTransport.Create(Self, MediaPlayer1, tbAudioPosition,
+    lAudioTime, bAudioPlayPause, bAudioStop, bAudioFromStart, sbAudioRepeat);
+
+  FMetronome := TMetronomeTransport.Create(Self, bMetroPlay, bMetroStop,
+    bMetroMinus, bMetroPlus, tbMetroTempo, lMetroTempo);
+  FMetronome.Tempo := progConfig.ReadInteger('Metronome', 'Tempo',
+    METRONOME_DEFAULT_TEMPO);
 
   sbPen.GroupName := 'MarkupTools';
   sbErase.GroupName := 'MarkupTools';
@@ -220,10 +311,17 @@ end; // FormCreate
 //***************************************************************************
 procedure TfMain.SetAnnotating;
 begin
-  tbAnnotations.Visible := annotating;
-  bAnnotate.Visible := (not annotating) and
-    (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded;
-  bMenu.Visible := not annotating;
+  // Keep the active tool bar in step with the annotating flag, which is
+  // also set directly by the PDF loading code.
+  if annotating then
+  begin
+    FActiveToolbar := tkAnnotations;
+  end // if
+  else if FActiveToolbar = tkAnnotations then
+  begin
+    FActiveToolbar := tkNone;
+  end; // else if
+  UpdateToolbarVisibility;
 
   if FMarkupOverlay <> nil then
   begin
@@ -247,6 +345,78 @@ begin
   end; // if
   UpdateUndoRedoButtons;
 end; // SetAnnotating
+
+//***************************************************************************
+//
+// OPERATION : Show or hide each tool bar so that only the active one is
+//             visible, and show the two menu buttons only when no tool bar
+//             is active.
+//
+//             Any open menu panel is hidden while a tool bar is showing.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.UpdateToolbarVisibility;
+begin
+  tbAnnotations.Visible := FActiveToolbar = tkAnnotations;
+  tbMetronome.Visible := FActiveToolbar = tkMetronome;
+  tbPlayAudio.Visible := FActiveToolbar = tkPlayAudio;
+
+  bOpenLeftMenu.Visible := FActiveToolbar = tkNone;
+  bOpenRightMenu.Visible := FActiveToolbar = tkNone;
+  if FActiveToolbar <> tkNone then
+  begin
+    pLeftMenu.Visible := False;
+    pRightMenu.Visible := False;
+  end; // if
+end; // UpdateToolbarVisibility
+
+//***************************************************************************
+//
+// OPERATION : Make the given tool bar the only one visible, or hide all tool
+//             bars when AKind is tkNone.
+//
+//             Leaving the annotations tool bar saves the annotations and
+//             ends annotating mode.
+//
+// I/P       : AKind : TToolbarKind - The tool bar to show.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ShowToolbar(const AKind: TToolbarKind);
+begin
+  if (FActiveToolbar = tkAnnotations) and (AKind <> tkAnnotations) then
+  begin
+    SaveAnnotationsIfNeeded;
+  end; // if
+
+  if (FActiveToolbar = tkPlayAudio) and (AKind <> tkPlayAudio) and
+     (FAudio <> nil) then
+  begin
+    FAudio.Unload;
+  end; // if
+
+  if (FActiveToolbar = tkMetronome) and (AKind <> tkMetronome) and
+     (FMetronome <> nil) then
+  begin
+    FMetronome.Stop;
+  end; // if
+
+  annotating := AKind = tkAnnotations;
+  FActiveToolbar := AKind;
+  SetAnnotating;
+
+  if (AKind = tkNone) and (FPdfViewer <> nil) and
+     FPdfViewer.IsDocumentLoaded and
+     (not (csDestroying in ComponentState)) then
+  begin
+    FPdfViewer.SetFocus;
+  end; // if
+end; // ShowToolbar
 
 //***************************************************************************
 //
@@ -314,16 +484,27 @@ begin
         Exit;
       end; // if
       ShowStartupAbout;
-      ProcessCommandLineParams;
+      // A PDF named on the command line wins over the previous session.
+      if not ProcessCommandLineParams then
+      begin
+        RestoreLastSession;
+      end; // if
     end);
 end; // FormShow
 procedure TfMain.FormDestroy(Sender: TObject);
 begin
   SaveFormSizePosition(self, progConfig, 'Main\Form');
   SaveAnnotationSettings;
+  SaveLastSession;
 
   SaveAnnotationsIfNeeded;
 
+  if FMetronome <> nil then
+  begin
+    progConfig.WriteInteger('Metronome', 'Tempo', FMetronome.Tempo);
+  end; // if
+  FreeAndNil(FMetronome);
+  FreeAndNil(FAudio);
   FreeAndNil(FMarkupOverlay);
   FreeAndNil(FPageTurn);
   FreeAndNil(FFoot);
@@ -498,8 +679,24 @@ end; // AboutInfo
 // O/P       :
 //
 //***************************************************************************
+procedure TfMain.bAboutClick(Sender: TObject);
+begin
+  HideLeftMenu;
+  AboutInfo;
+end; // bAboutClick
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
 procedure TfMain.bAnnotateClick(Sender: TObject);
 begin
+  HideRightMenu;
   if (FPdfViewer = nil) or (not FPdfViewer.IsDocumentLoaded) then
   begin
     ShowMessage('Open a PDF before annotating.');
@@ -516,8 +713,65 @@ begin
     ShowMessage('This PDF is not in the catalog. Annotations will not be saved until it is added under Manage PDFs.');
   end; // if
 
-  annotating := TRUE;
-  SetAnnotating;
+  ShowToolbar(tkAnnotations);
+end; // bAnnotateClick
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.bOpenRightMenuClick(Sender: TObject);
+begin
+  if pRightMenu.Visible then
+  begin
+    HideRightMenu;
+  end // if
+  else
+  begin
+    HideLeftMenu;
+    UpdatePlayAudioButton;
+    pRightMenu.Position.X := bOpenRightMenu.Position.X +
+      bOpenRightMenu.Width - pRightMenu.Width;
+    pRightMenu.Position.Y := bOpenRightMenu.Position.Y +
+      bOpenRightMenu.Height + 5;
+    pRightMenu.Visible := True;
+    pRightMenu.BringToFront;
+    bOpenRightMenu.BringToFront;
+  end; // else
+end; // bOpenRightMenuClick
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.bAudioClick(Sender: TObject);
+begin
+  HideLeftMenu;
+  ManageAudio;
+end; // bAudioClick
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.bBWWClick(Sender: TObject);
+begin
+  // For the future, if/when this program might handle BWW format files
 end;
 
 //***************************************************************************
@@ -529,12 +783,25 @@ end;
 //  O/P       :
 //
 //***************************************************************************
-procedure TfMain.bCloseToolsClick(Sender: TObject);
+procedure TfMain.bCloseAnnotationsClick(Sender: TObject);
 begin
   SaveAnnotationsIfNeeded;
-  annotating := FALSE;
-  SetAnnotating;
-end;
+  ShowToolbar(tkNone);
+end; // bCloseAnnotationsClick
+
+//***************************************************************************
+//
+// OPERATION : Close the metronome tool bar.
+//
+// I/P       : Sender : TObject - The close button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.bCloseMetronomeClick(Sender: TObject);
+begin
+  ShowToolbar(tkNone);
+end; // bCloseMetronomeClick
 
 //***************************************************************************
 //
@@ -577,39 +844,18 @@ end;
 
 //***************************************************************************
 //
-// OPERATION : Show the operation menu and run the chosen command.
+//  OPERATION :
 //
-// I/P       : Sender : TObject - The menu button.
+//  I/P       :
 //
-// O/P       : None
+//  O/P       :
 //
 //***************************************************************************
-procedure TfMain.bMenuClick(Sender: TObject);
+procedure TfMain.bExitClick(Sender: TObject);
 begin
-  if (not Assigned(fMenu)) then
-  begin
-    fMenu := TfMenu.Create(Self);
-  end; // if
-  try
-    fMenu.ShowModal;
-    case fMenu.idOperation of
-      OP_PDFS :
-        ManagePDFs;
-      OP_AUDIO :
-        ManageAudio;
-      OP_SETS :
-        ManageSets;
-      OP_SETTINGS :
-        OpenSettings;
-      OP_EXIT :
-        Close;
-      OP_ABOUT :
-        AboutInfo;
-    end; // case
-  finally
-    FreeAndNil(fMenu);
-  end; // try
-end; // bMenuClick
+  HideLeftMenu;
+  Close;
+end; // bExitClick
 
 //***************************************************************************
 //
@@ -619,6 +865,329 @@ end; // bMenuClick
 //
 //  O/P       :
 //
+//***************************************************************************
+procedure TfMain.bImportClick(Sender: TObject);
+begin
+  //
+end;
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.bMetronomeClick(Sender: TObject);
+begin
+  HideRightMenu;
+  ShowToolbar(tkMetronome);
+end; // bMetronomeClick
+
+//***************************************************************************
+//
+// OPERATION : Show the left menu panel under the menu button, or hide it if
+//             it is already showing.
+//
+// I/P       : Sender : TObject - The menu button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.bOpenLeftMenuClick(Sender: TObject);
+begin
+  if pLeftMenu.Visible then
+  begin
+    HideLeftMenu;
+  end // if
+  else
+  begin
+    HideRightMenu;
+    pLeftMenu.Position.X := bOpenLeftMenu.Position.X;
+    pLeftMenu.Position.Y := bOpenLeftMenu.Position.Y +
+      bOpenLeftMenu.Height + 5;
+    pLeftMenu.Visible := True;
+    pLeftMenu.BringToFront;
+    bOpenLeftMenu.BringToFront;
+  end; // else
+end; // bOpenLeftMenuClick
+
+//***************************************************************************
+//
+// OPERATION : Hide the left menu panel, and return keyboard focus to the PDF
+//             viewer when a document is open.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.HideLeftMenu;
+begin
+  if not pLeftMenu.Visible then
+  begin
+    Exit;
+  end; // if
+
+  pLeftMenu.Visible := False;
+  if (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded and
+     (not (csDestroying in ComponentState)) then
+  begin
+    FPdfViewer.SetFocus;
+  end; // if
+end; // HideLeftMenu
+
+//***************************************************************************
+//
+// OPERATION : Hide the right menu panel, and return keyboard focus to the PDF
+//             viewer when a document is open.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.HideRightMenu;
+begin
+  if not pRightMenu.Visible then
+  begin
+    Exit;
+  end; // if
+
+  pRightMenu.Visible := False;
+  if (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded and
+     (not (csDestroying in ComponentState)) then
+  begin
+    FPdfViewer.SetFocus;
+  end; // if
+end; // HideRightMenu
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.bPDFsClick(Sender: TObject);
+begin
+  HideLeftMenu;
+  ManagePDFs;
+end; // bPDFsClick
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.bPlayAudioClick(Sender: TObject);
+var
+  audioPath: string;
+  audioTitle: string;
+
+begin
+  HideRightMenu;
+  if not ResolveDefaultAudio(audioPath, audioTitle) then
+  begin
+    Exit;
+  end; // if
+
+  if not FAudio.LoadFile(audioPath) then
+  begin
+    Exit;
+  end; // if
+
+  lAudioTitle.Text := 'Audio : ' + audioTitle;
+  ShowToolbar(tkPlayAudio);
+end; // bPlayAudioClick
+
+//***************************************************************************
+//
+// OPERATION : Return the catalogue id of the PDF on screen, looking it up if
+//             it has not been matched yet.
+//
+// I/P       : None
+//
+// O/P       : Int64 - scores.id, or a negative value when no PDF is open or
+//             it is not in the catalogue.
+//
+//***************************************************************************
+function TfMain.CurrentScoreId: Int64;
+begin
+  if (FScoreId < 0) and (FCurrentPdfPath <> '') then
+  begin
+    FScoreId := FindScoreIdByPdfPath(FCurrentPdfPath);
+  end; // if
+  Result := FScoreId;
+end; // CurrentScoreId
+
+//***************************************************************************
+//
+// OPERATION : Count the audio files linked to the PDF on screen.
+//
+// I/P       : None
+//
+// O/P       : Integer - Number of links, or 0 when no catalogued PDF is open.
+//
+//***************************************************************************
+function TfMain.LinkedAudioCount: Integer;
+var
+  scoreId: Int64;
+
+begin
+  Result := 0;
+  if (FPdfViewer = nil) or (not FPdfViewer.IsDocumentLoaded) then
+  begin
+    Exit;
+  end; // if
+
+  scoreId := CurrentScoreId;
+  if scoreId < 0 then
+  begin
+    Exit;
+  end; // if
+
+  DataModule1.query.Close;
+  DataModule1.query.SQL.Text :=
+    'SELECT COUNT(*) AS linkCount FROM linking WHERE idScore = :idScore';
+  DataModule1.query.ParamByName('idScore').AsLargeInt := scoreId;
+  DataModule1.query.Open;
+  try
+    Result := DataModule1.query.FieldByName('linkCount').AsInteger;
+  finally
+    DataModule1.query.Close;
+  end; // try
+end; // LinkedAudioCount
+
+//***************************************************************************
+//
+// OPERATION : Find the default linked audio file for the PDF on screen and
+//             resolve it to an absolute path.
+//
+//             The file flagged as default is used; if none is flagged, the
+//             earliest link is used. Explains the problem to the user when
+//             nothing can be played, unless ASilent is set.
+//
+// I/P       : ASilent : Boolean - True to suppress the explanatory messages
+//             (used when switching audio automatically).
+//
+// O/P       : APath : string - Absolute audio path when Result is True.
+//
+//             ATitle : string - Audio title when Result is True.
+//
+//             Boolean - True when a playable audio file was found.
+//
+//***************************************************************************
+function TfMain.ResolveDefaultAudio(out APath: string;
+  out ATitle: string; const ASilent: Boolean): Boolean;
+var
+  scoreId: Int64;
+  storedPath: string;
+  rootDir: string;
+
+begin
+  Result := False;
+  APath := '';
+  ATitle := '';
+
+  if (FPdfViewer = nil) or (not FPdfViewer.IsDocumentLoaded) then
+  begin
+    if not ASilent then
+    begin
+      ShowMessage('Open a PDF before playing its audio.');
+    end; // if
+    Exit;
+  end; // if
+
+  scoreId := CurrentScoreId;
+  if scoreId < 0 then
+  begin
+    if not ASilent then
+    begin
+      ShowMessage('This PDF is not in the catalog, so it has no linked audio.');
+    end; // if
+    Exit;
+  end; // if
+
+  DataModule1.query.Close;
+  DataModule1.query.SQL.Text :=
+    'SELECT audio.title, audio.path FROM linking ' +
+    'JOIN audio ON audio.id = linking.idAudio ' +
+    'WHERE linking.idScore = :idScore ' +
+    'ORDER BY linking.defaultAudio DESC, linking.id LIMIT 1';
+  DataModule1.query.ParamByName('idScore').AsLargeInt := scoreId;
+  DataModule1.query.Open;
+  try
+    if DataModule1.query.IsEmpty then
+    begin
+      if not ASilent then
+      begin
+        ShowMessage('No audio is linked to this PDF.');
+      end; // if
+      Exit;
+    end; // if
+    ATitle := DataModule1.query.FieldByName('title').AsString;
+    storedPath := Trim(DataModule1.query.FieldByName('path').AsString);
+  finally
+    DataModule1.query.Close;
+  end; // try
+
+  if storedPath = '' then
+  begin
+    if not ASilent then
+    begin
+      ShowMessage('The linked audio has no file path.');
+    end; // if
+    Exit;
+  end; // if
+
+  rootDir := progConfig.ReadString('Files', 'Audio Dir',
+    TPath.GetDocumentsPath);
+  if TPath.IsRelativePath(storedPath) then
+  begin
+    APath := TPath.Combine(rootDir, storedPath);
+  end // if
+  else
+  begin
+    APath := storedPath;
+  end; // else
+
+  if not TFile.Exists(APath) then
+  begin
+    if not ASilent then
+    begin
+      ShowMessage('Audio file not found: ' + APath);
+    end; // if
+    APath := '';
+    Exit;
+  end; // if
+
+  Result := True;
+end; // ResolveDefaultAudio
+
+//***************************************************************************
+//
+// OPERATION : Enable the play-audio button only when the PDF on screen has
+//             at least one linked audio file.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.UpdatePlayAudioButton;
+begin
+  bPlayAudio.Enabled := LinkedAudioCount > 0;
+end; // UpdatePlayAudioButton
+
 //***************************************************************************
 //
 // OPERATION : Redo the last undone annotation edit and refresh the overlay.
@@ -641,6 +1210,20 @@ begin
     FMarkupOverlay.Refresh;
   end; // if
 end; // bRedoClick
+
+procedure TfMain.bSetsClick(Sender: TObject);
+begin
+  HideLeftMenu;
+  ManageSets;
+end; // bSetsClick
+
+
+
+procedure TfMain.bSettingsClick(Sender: TObject);
+begin
+  HideLeftMenu;
+  OpenSettings;
+end; // bSettingsClick
 
 //***************************************************************************
 //
@@ -1060,6 +1643,20 @@ end; // bUndoClick
 //  O/P       :
 //
 //***************************************************************************
+procedure TfMain.bClosePlayAudioClick(Sender: TObject);
+begin
+  ShowToolbar(tkNone);
+end; // bClosePlayAudioClick
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
 procedure TfMain.cpDrvReceiveData(Sender: TObject; DataPtr: Pointer;
   DataSize: DWORD);
 begin
@@ -1102,9 +1699,13 @@ begin
   FPdfViewer.OnPageChanged := OnPdfViewerPageChanged;
   FPdfViewer.OnClick := OnPdfViewerPageChanged;
   FPdfViewer.SendToBack;
-  bMenu.BringToFront;
-  bAnnotate.BringToFront;
   tbAnnotations.BringToFront;
+  tbMetronome.BringToFront;
+  tbPlayAudio.BringToFront;
+  bOpenLeftMenu.BringToFront;
+  bOpenRightMenu.BringToFront;
+  pLeftMenu.BringToFront;
+  pRightMenu.BringToFront;
 
   FPageTurn := TPdfPageTurnTouch.Create(FPdfViewer);
   FPageTurn.OnTurnForward := PageTurnForward;
@@ -1227,14 +1828,16 @@ end; // SaveAnnotationsIfNeeded
 //
 // I/P       : None
 //
-// O/P       : None
+// O/P       : Boolean - True when a PDF was named on the command line and
+//             opened.
 //
 //***************************************************************************
-procedure TfMain.ProcessCommandLineParams;
+function TfMain.ProcessCommandLineParams: Boolean;
 var
   LFilePath: string;
 
 begin
+  Result := False;
   if ParamCount > 0 then
   begin
     LFilePath := ParamStr(1);
@@ -1243,9 +1846,107 @@ begin
       (TPath.GetExtension(LFilePath).ToLower = '.pdf') then
     begin
       OpenStandalonePdf(LFilePath);
+      Result := True;
     end; // if
   end; // if
 end; // ProcessCommandLineParams
+
+//***************************************************************************
+//
+// OPERATION : Remember what is on screen (a single PDF or a set and the
+//             item within it, plus the page) so the next start can reopen it.
+//
+//             Nothing is written when no document is loaded, so an earlier
+//             saved session is not lost by a failed load.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.SaveLastSession;
+var
+  inSet: Boolean;
+
+begin
+  if (FPdfViewer = nil) or (not FPdfViewer.IsDocumentLoaded) or
+     (FCurrentPdfPath = '') then
+  begin
+    Exit;
+  end; // if
+
+  inSet := InSetSession and (FSetItemIndex >= 0) and
+    (FSetItemIndex < Length(FSetItems)) and
+    SameText(FSetItems[FSetItemIndex].PdfPath, FCurrentPdfPath);
+
+  if inSet then
+  begin
+    progConfig.WriteString('Session', 'Mode', 'Set');
+    progConfig.WriteString('Session', 'SetId', IntToStr(FSetId));
+    progConfig.WriteInteger('Session', 'SetItemIndex', FSetItemIndex);
+  end // if
+  else
+  begin
+    progConfig.WriteString('Session', 'Mode', 'Pdf');
+  end; // else
+  progConfig.WriteString('Session', 'PdfPath', FCurrentPdfPath);
+  progConfig.WriteInteger('Session', 'PageIndex',
+    FPdfViewer.CurrentPageIndex);
+end; // SaveLastSession
+
+//***************************************************************************
+//
+// OPERATION : Reopen the set or PDF that was on screen when the program last
+//             ran, on the page it was showing.
+//
+//             Does nothing when there is no saved session, or when the saved
+//             PDF is no longer on disk.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.RestoreLastSession;
+var
+  mode: string;
+  pdfPath: string;
+  setId: Int64;
+  pageIndex: Integer;
+
+begin
+  mode := progConfig.ReadString('Session', 'Mode', '');
+  pdfPath := progConfig.ReadString('Session', 'PdfPath', '');
+  pageIndex := progConfig.ReadInteger('Session', 'PageIndex', 0);
+
+  if SameText(mode, 'Set') then
+  begin
+    setId := StrToInt64Def(progConfig.ReadString('Session', 'SetId', ''), 0);
+    OpenSetSession(setId,
+      progConfig.ReadInteger('Session', 'SetItemIndex', 0));
+    // The set's PDF at that position may have changed since; only restore
+    // the page when it is still the same document.
+    if (not InSetSession) or (not SameText(FCurrentPdfPath, pdfPath)) then
+    begin
+      Exit;
+    end; // if
+  end // if
+  else if SameText(mode, 'Pdf') and (pdfPath <> '') and
+          TFile.Exists(pdfPath) then
+  begin
+    OpenStandalonePdf(pdfPath);
+  end // else if
+  else
+  begin
+    Exit;
+  end; // else
+
+  if (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded and
+     (pageIndex > 0) and (pageIndex < FPdfViewer.PageCount) then
+  begin
+    FPdfViewer.CurrentPageIndex := pageIndex;
+  end; // if
+end; // RestoreLastSession
 
 //***************************************************************************
 //
@@ -1541,7 +2242,8 @@ end; // OpenStandalonePdf
 // O/P       : None
 //
 //***************************************************************************
-procedure TfMain.OpenSetSession(const ASetId: Int64);
+procedure TfMain.OpenSetSession(const ASetId: Int64;
+  const AStartIndex: Integer);
 var
   storedPath: string;
   fullPath: string;
@@ -1635,7 +2337,14 @@ begin
       [skipped]));
   end; // if
 
-  LoadSetItemAt(0, False);
+  if (AStartIndex > 0) and (AStartIndex < Length(FSetItems)) then
+  begin
+    LoadSetItemAt(AStartIndex, False);
+  end // if
+  else
+  begin
+    LoadSetItemAt(0, False);
+  end; // else
 end; // OpenSetSession
 
 //***************************************************************************
@@ -1650,20 +2359,79 @@ end; // OpenSetSession
 //
 //***************************************************************************
 procedure TfMain.LoadSetItemAt(AIndex: Integer; AGoToLastPage: Boolean);
+var
+  keepAudio: Boolean;
+  wasPlaying: Boolean;
+
 begin
   if (AIndex < 0) or (AIndex >= Length(FSetItems)) then
   begin
     Exit;
   end; // if
 
+  keepAudio := FActiveToolbar = tkPlayAudio;
+  wasPlaying := keepAudio and (FAudio <> nil) and FAudio.IsPlaying;
+
   FSetItemIndex := AIndex;
-  LoadPdfFile(FSetItems[AIndex].PdfPath);
+  FKeepAudioToolbar := keepAudio;
+  FKeepAnnotatingToolbar := annotating;
+  try
+    LoadPdfFile(FSetItems[AIndex].PdfPath);
+  finally
+    FKeepAudioToolbar := False;
+    FKeepAnnotatingToolbar := False;
+  end; // try
+
   if AGoToLastPage and (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded then
   begin
     FPdfViewer.LastPage;
   end; // if
   UpdateStatusBar;
+
+  if keepAudio and (FActiveToolbar = tkPlayAudio) then
+  begin
+    SwitchAudioToCurrentPdf(wasPlaying);
+  end; // if
 end; // LoadSetItemAt
+
+//***************************************************************************
+//
+// OPERATION : Point the open play-audio tool bar at the PDF now on screen.
+//
+//             Loads the new PDF's default linked audio and, when requested,
+//             starts it straight away (replacing whatever was playing). If
+//             the new PDF has no playable linked audio, the tool bar is
+//             closed quietly.
+//
+// I/P       : AAutoPlay : Boolean - True to start playing the new audio.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.SwitchAudioToCurrentPdf(const AAutoPlay: Boolean);
+var
+  audioPath: string;
+  audioTitle: string;
+
+begin
+  if not ResolveDefaultAudio(audioPath, audioTitle, True) then
+  begin
+    ShowToolbar(tkNone);
+    Exit;
+  end; // if
+
+  if not FAudio.LoadFile(audioPath) then
+  begin
+    ShowToolbar(tkNone);
+    Exit;
+  end; // if
+
+  lAudioTitle.Text := 'Audio : ' + audioTitle;
+  if AAutoPlay then
+  begin
+    FAudio.TogglePlayPause;
+  end; // if
+end; // SwitchAudioToCurrentPdf
 
 //***************************************************************************
 //
@@ -1795,6 +2563,24 @@ begin
     Exit;
   end; // if
 
+  if (FActiveToolbar = tkPlayAudio) and (FAudio <> nil) and
+     ((Key = vkSpace) or (KeyChar = ' ')) then
+  begin
+    FAudio.TogglePlayPause;
+    Key := 0;
+    KeyChar := #0;
+    Exit;
+  end; // if
+
+  if (FActiveToolbar = tkMetronome) and (FMetronome <> nil) and
+     ((Key = vkSpace) or (KeyChar = ' ')) then
+  begin
+    FMetronome.Toggle;
+    Key := 0;
+    KeyChar := #0;
+    Exit;
+  end; // if
+
   case Key of
     vkUp, vkLeft, vkPrior:
     begin
@@ -1847,16 +2633,22 @@ begin
 
   FLoadingPdf := True;
   try
-    if annotating then
+    // Audio belongs to the PDF it was started for; stop it when that changes,
+    // unless a set is moving to its next/previous item, which switches the
+    // audio itself (see LoadSetItemAt).
+    if (FActiveToolbar = tkPlayAudio) and (not FKeepAudioToolbar) then
     begin
-      SaveAnnotationsIfNeeded;
+      ShowToolbar(tkNone);
+    end; // if
+
+    // Annotations are always saved before the PDF changes. The annotations
+    // tool bar stays open when a set moves to its next/previous item.
+    SaveAnnotationsIfNeeded;
+    if annotating and (not FKeepAnnotatingToolbar) then
+    begin
       annotating := FALSE;
       SetAnnotating;
-    end // if
-    else
-    begin
-      SaveAnnotationsIfNeeded;
-    end; // else
+    end; // if
 
     if not TFile.Exists(AFilePath) then
     begin
@@ -1872,6 +2664,7 @@ begin
       LoadAnnotationsForCurrentPdf;
       UpdateStatusBar;
       SetAnnotating;
+      SaveLastSession;
       if FStartupReady then
       begin
         FPdfViewer.SetFocus;
@@ -1911,6 +2704,7 @@ begin
   SaveAnnotationsIfNeeded;
   SyncMarkupOverlayPage;
   UpdateStatusBar;
+  SaveLastSession;
 end; // OnPdfViewerPageChanged
 
 //***************************************************************************

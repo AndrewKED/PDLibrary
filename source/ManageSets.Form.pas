@@ -53,6 +53,7 @@ type
     sgPDFs: TStringGrid;
     scPDFName: TStringColumn;
     scGenre: TStringColumn;  scTimeSignature: TStringColumn;
+    bExport: TButton;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
@@ -78,6 +79,7 @@ type
     procedure sgSetsResize(Sender: TObject);
     procedure sgPDFsResize(Sender: TObject);
     procedure bSearchClick(Sender: TObject);
+    procedure bExportClick(Sender: TObject);
   private
     type
       TSetDetail = record
@@ -1003,6 +1005,20 @@ begin
     [setName, setNotes, setId]);
   LoadSets(setId);
 end; // bEditClick
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfManageSets.bExportClick(Sender: TObject);
+begin
+ //
+end;
 
 //***************************************************************************
 //

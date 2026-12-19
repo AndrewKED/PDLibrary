@@ -64,7 +64,7 @@ object fManageSets: TfManageSets
           Size.Width = 60.000000000000000000
           Size.Height = 60.000000000000000000
           Size.PlatformDefault = False
-          TabOrder = 6
+          TabOrder = 7
           Text = '+'
           TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
           TextSettings.Font.Size = 30.000000000000000000
@@ -86,7 +86,7 @@ object fManageSets: TfManageSets
           Size.Width = 60.000000000000000000
           Size.Height = 60.000000000000000000
           Size.PlatformDefault = False
-          TabOrder = 5
+          TabOrder = 6
           Text = #61508
           TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
           TextSettings.Font.Size = 30.000000000000000000
@@ -107,7 +107,7 @@ object fManageSets: TfManageSets
           Size.Width = 60.000000000000000000
           Size.Height = 60.000000000000000000
           Size.PlatformDefault = False
-          TabOrder = 4
+          TabOrder = 5
           Text = #61944
           TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
           TextSettings.Font.Size = 30.000000000000000000
@@ -128,7 +128,7 @@ object fManageSets: TfManageSets
           Size.Width = 60.000000000000000000
           Size.Height = 60.000000000000000000
           Size.PlatformDefault = False
-          TabOrder = 3
+          TabOrder = 4
           Text = #61925
           TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
           TextSettings.Font.Size = 30.000000000000000000
@@ -231,6 +231,27 @@ object fManageSets: TfManageSets
             OnClick = bCancelClick
           end
         end
+        object bExport: TButton
+          Align = Left
+          StyledSettings = [Style, FontColor]
+          Hint = 'Export'
+          Margins.Left = 10.000000000000000000
+          Margins.Top = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 430.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 60.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 3
+          Text = #62830
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bExportClick
+        end
       end
     end
     object sgSets: TStringGrid
@@ -249,8 +270,8 @@ object fManageSets: TfManageSets
       OnResize = sgSetsResize
       OnCellClick = sgSetsCellClick
       OnCellDblClick = sgSetsCellDblClick
-      Viewport.Width = 600.000000000000000000
-      Viewport.Height = 315.000000000000000000
+      Viewport.Width = 580.000000000000000000
+      Viewport.Height = 290.000000000000000000
       object scSetName: TStringColumn
         HorzAlign = Center
         Header = 'Name (ascending alphabetically)'
@@ -288,8 +309,8 @@ object fManageSets: TfManageSets
         Size.Height = 59.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 0
-        Viewport.Width = 560.000000000000000000
-        Viewport.Height = 59.000000000000000000
+        Viewport.Width = 556.000000000000000000
+        Viewport.Height = 55.000000000000000000
       end
     end
   end
@@ -501,8 +522,8 @@ object fManageSets: TfManageSets
         Size.Height = 59.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 0
-        Viewport.Width = 393.000000000000000000
-        Viewport.Height = 59.000000000000000000
+        Viewport.Width = 389.000000000000000000
+        Viewport.Height = 55.000000000000000000
       end
     end
     object sgPDFs: TStringGrid
@@ -518,8 +539,8 @@ object fManageSets: TfManageSets
       Options = [ColLines, RowLines, RowSelect, AlwaysShowSelection, Tabs, Header, HeaderClick, AutoDisplacement]
       OnSelChanged = sgPDFsSelChanged
       OnResize = sgPDFsResize
-      Viewport.Width = 433.000000000000000000
-      Viewport.Height = 315.000000000000000000
+      Viewport.Width = 413.000000000000000000
+      Viewport.Height = 290.000000000000000000
       object scPDFName: TStringColumn
         HorzAlign = Center
         Header = 'Name'
