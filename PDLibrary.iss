@@ -1,5 +1,5 @@
-#define MyAppName "SeePDF"
-#define MyAppVersion "1.12.0"
+#define MyAppName "Pipes & Drums Library"
+#define MyAppVersion "1.13.0"
 #define Year GetDateTimeString('yyyy', '', '');
 #define MyAppPublisher "KED Software"
 
@@ -12,29 +12,29 @@ AppContact=Customer Support Department
 AppCopyright=Copyright (C) (#Year) {#MyAppPublisher}
 AppSupportPhone=+27 21 532 2351
 ;AppSupportURL=https://www.ked.co.za
-DefaultDirName={commonpf}\KED\SeePDF
-DefaultGroupName="KED\SeePDF"
+DefaultDirName={commonpf}\KED\PDLibrary
+DefaultGroupName="KED\PDLibrary"
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 OutputDir=..\Installations
-OutputBaseFilename=SeePDFSetup_x-x-x_(32)
+OutputBaseFilename=PDLibrarySetup_x-x-x_(32)
 SolidCompression=yes
 SourceDir=InstallationFiles
-SetupIconFile="SeePDF_icon.ico"
-UninstallDisplayIcon={app}\SeePDF.exe
+SetupIconFile="PDLibrary_icon.ico"
+UninstallDisplayIcon={app}\PDLibrary.exe
 UninstallDisplayName={#MyAppName}
 Uninstallable=True
 ;WizardImageFile="Supplementary Files\Side Splash only - InterMet Logo + fade2.bmp"
 ;WizardSmallImageFile="Supplementary Files\Banner - InterMet Logo Top Right.bmp"
 
 [Files]
-Source: "SeePDF.exe"; DestDir: "{app}"
+Source: "PDLibrary.exe"; DestDir: "{app}"
 Source: "pdfium.dll"; DestDir: "{app}"
 ;Source: "sk4d.dll"; DestDir: "{app}"
 
 [Run]
-Filename: "{app}\SeePDF.exe"; Description: "Launch application"; Flags: postinstall nowait
+Filename: "{app}\PDLibrary.exe"; Description: "Launch application"; Flags: postinstall nowait
 
 [Icons]
-Name: "{group}\SeePDF"; Filename: "{app}\SeePDF.exe"; Comment: "Music score browser";
-Name: "{commondesktop}\SeePDF"; Filename: "{app}\SeePDF.exe"; Comment: "Music score browser";
+Name: "{group}\PDLibrary"; Filename: "{app}\PDLibrary.exe"; Comment: "Pipes & Drums Library";
+Name: "{commondesktop}\PDLibrary"; Filename: "{app}\PDLibrary.exe"; Comment: "Pipes & Drums Library";

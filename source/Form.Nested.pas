@@ -1,7 +1,7 @@
 unit Form.Nested;
 
 {*******************************************************************************
-  Shared layout and caption helpers for nested SeePDF dialogs.
+  Shared layout and caption helpers for nested PDLibrary dialogs.
 
   Level 1 dialogs occupy 75% of the parent display. Level 2 dialogs occupy
   50%. Both are restored to a normal window state and centred on that display.
@@ -157,7 +157,7 @@ begin
   parentText := Trim(AParentName);
   if actionText = '' then
   begin
-    actionText := 'SeePDF';
+    actionText := 'PDLibrary';
   end; // if
 
   if parentText = '' then

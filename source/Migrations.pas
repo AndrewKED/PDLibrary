@@ -1,6 +1,6 @@
 unit Migrations;
 
-//  Numbered database migrations for SeePDF, run by DBMigration_Ops at start-up.
+//  Numbered database migrations for PDLibrary, run by DBMigration_Ops at start-up.
 //
 //  Never edit a migration once released: add a new one at the end of
 //  RegisterMigrations, with the next id. See docs\Database-Migrations.md.
@@ -183,7 +183,7 @@ end; // RegisterMigrations
 
 //***************************************************************************
 //
-// OPERATION : Bring the SeePDF database up to the latest schema version.
+// OPERATION : Bring the PDLibrary database up to the latest schema version.
 //
 //             Called once at start-up, straight after connecting. Raises
 //             EMigrationError if the database cannot be upgraded or was

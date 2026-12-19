@@ -1,4 +1,4 @@
-program SeePDF;
+program PDLibrary;
 
 {$R *.dres}
 

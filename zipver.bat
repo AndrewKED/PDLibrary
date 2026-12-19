@@ -1,4 +1,4 @@
-SET ZIP_FILE_PREFIX=SeePDF
+SET ZIP_FILE_PREFIX=PDLibrary
 SET UNITS=DUnits12
 
 @ECHO **** Zipping project source files ****

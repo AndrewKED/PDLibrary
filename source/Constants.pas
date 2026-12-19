@@ -4,7 +4,8 @@ interface
 
 const
   ORIGINATOR = 'KED';
-  PROGRAM_NAME = 'SeePDF';
+  PROGRAM_NAME = 'PDLibrary';
+  DISPLAY_NAME = 'Pipes & Drums Library';
 
   TBL_SCORES = 'scores';
   TBL_AUDIO = 'audio';

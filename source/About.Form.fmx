@@ -3,8 +3,8 @@ object fAbout: TfAbout
   Top = 0
   BorderStyle = None
   Caption = 'Form1'
-  ClientHeight = 313
-  ClientWidth = 306
+  ClientHeight = 338
+  ClientWidth = 349
   Position = ScreenCenter
   FormFactor.Width = 320
   FormFactor.Height = 480
@@ -18,27 +18,27 @@ object fAbout: TfAbout
     Margins.Top = 10.000000000000000000
     Margins.Right = 10.000000000000000000
     Margins.Bottom = 10.000000000000000000
-    Size.Width = 286.000000000000000000
-    Size.Height = 293.000000000000000000
+    Size.Width = 329.000000000000000000
+    Size.Height = 318.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 0
     object Label1: TLabel
-      AutoSize = True
+      Align = Top
       StyledSettings = [Family, FontColor]
-      Position.X = 12.000000000000000000
-      Position.Y = 30.000000000000000000
-      Size.Width = 261.000000000000000000
-      Size.Height = 54.000000000000000000
+      Margins.Top = 20.000000000000000000
+      Position.Y = 20.000000000000000000
+      Size.Width = 329.000000000000000000
+      Size.Height = 107.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 40.000000000000000000
       TextSettings.Font.StyleExt = {00070000000000000004000000}
       TextSettings.HorzAlign = Center
-      Text = 'SeePDF'
+      Text = 'Pipes && Drums Library'
       TabOrder = 0
     end
     object lVersion: TLabel
-      Position.X = 30.000000000000000000
-      Position.Y = 205.000000000000000000
+      Position.X = 52.000000000000000000
+      Position.Y = 255.000000000000000000
       Size.Width = 225.000000000000000000
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
@@ -103,17 +103,17 @@ object fAbout: TfAbout
             00082600104C0020980040300180600200C10400820900041300082600104C00
             20980040300180600200C10400820900041300082600104C0020980040B07F01
             F4147E38C8B4CD9F0000000049454E44AE426082}
-          FileName = 'E:\Delphi\Delphi_General\SeePDF\SeePDF_icon.bmp'
+          FileName = 'E:\Delphi\Delphi_General\PDLibrary\PDLibrary_icon.bmp'
         end>
-      Position.X = 103.000000000000000000
-      Position.Y = 105.000000000000000000
-      Size.Width = 80.000000000000000000
-      Size.Height = 80.000000000000000000
+      Position.X = 105.000000000000000000
+      Position.Y = 140.000000000000000000
+      Size.Width = 120.000000000000000000
+      Size.Height = 103.000000000000000000
       Size.PlatformDefault = False
     end
     object Label2: TLabel
-      Position.X = 30.000000000000000000
-      Position.Y = 240.000000000000000000
+      Position.X = 52.000000000000000000
+      Position.Y = 285.000000000000000000
       Size.Width = 225.000000000000000000
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
