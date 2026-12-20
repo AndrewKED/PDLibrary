@@ -3,7 +3,7 @@ object fMain: TfMain
   Top = 0
   BorderIcons = []
   BorderStyle = None
-  Caption = 'KED PDF Viewer'
+  Caption = 'Pipes && Drums Library'
   ClientHeight = 633
   ClientWidth = 800
   Position = ScreenCenter
@@ -328,7 +328,7 @@ object fMain: TfMain
     TabOrder = 15
     object bPDFs: TButton
       StyledSettings = [Style, FontColor]
-      Hint = 'PDF files'
+      Hint = 'Scores'
       Position.X = 10.000000000000000000
       Position.Y = 10.000000000000000000
       Size.Width = 60.000000000000000000
@@ -433,7 +433,7 @@ object fMain: TfMain
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 16.000000000000000000
-      Text = 'PDFs'
+      Text = 'Scores'
       TabOrder = 13
       OnClick = bPDFsClick
     end

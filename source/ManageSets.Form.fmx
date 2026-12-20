@@ -272,6 +272,16 @@ object fManageSets: TfManageSets
       OnCellDblClick = sgSetsCellDblClick
       Viewport.Width = 580.000000000000000000
       Viewport.Height = 290.000000000000000000
+      object ccSelect: TCheckColumn
+        Header = 'Select'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+        Visible = False
+      end
       object scSetName: TStringColumn
         HorzAlign = Center
         Header = 'Name (ascending alphabetically)'
@@ -341,7 +351,7 @@ object fManageSets: TfManageSets
       object bAddPDF: TButton
         Align = Left
         StyledSettings = [Style, FontColor]
-        Hint = 'Add PDF'
+        Hint = 'Add score'
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
@@ -362,7 +372,7 @@ object fManageSets: TfManageSets
       object bMoveUp: TButton
         Align = Left
         StyledSettings = [Style, FontColor]
-        Hint = 'Move PDF up'
+        Hint = 'Move score up'
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
@@ -456,7 +466,7 @@ object fManageSets: TfManageSets
       object bMoveDown: TButton
         Align = Left
         StyledSettings = [Style, FontColor]
-        Hint = 'Move PDF down'
+        Hint = 'Move score down'
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
@@ -477,7 +487,7 @@ object fManageSets: TfManageSets
       object bRemovePDF: TButton
         Align = Left
         StyledSettings = [Style, FontColor]
-        Hint = 'Remove PDF'
+        Hint = 'Remove score'
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
@@ -507,7 +517,7 @@ object fManageSets: TfManageSets
       Size.Width = 413.000000000000000000
       Size.Height = 94.000000000000000000
       Size.PlatformDefault = False
-      Text = ' PDF notes '
+      Text = ' Score notes '
       TabOrder = 2
       object memPDFNotes: TMemo
         Touch.InteractiveGestures = [Pan, LongTap, DoubleTap]

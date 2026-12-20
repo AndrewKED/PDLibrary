@@ -7,12 +7,15 @@ uses
   System.Variants,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
   FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, System.Rtti, FMX.Grid.Style,
-  FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox;
+  FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox,
+  Export.Select;
 
 type
   TfManageAudio = class(TForm)
     OpenDialog: TOpenDialog;
+    lblListStatus: TLabel;
     sgFiles: TStringGrid;
+    ccSelect: TCheckColumn;
     scTitle: TStringColumn;
     pBottom: TPanel;
     gbDetails: TGroupBox;
@@ -49,12 +52,15 @@ type
     ccDrums: TStringColumn;
     ccHarmonies: TStringColumn;
     ccOtherInstruments: TStringColumn;
+    sbFilter: TSpeedButton;
+    bExport: TButton;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
     procedure bCancelClick(Sender: TObject);
     procedure FormActivate(Sender: TObject);
     procedure FormCreate(Sender: TObject);
+    procedure FormDestroy(Sender: TObject);
     procedure sgFilesCellClick(const Column: TColumn; const Row: Integer);
     procedure sgFilesSelChanged(Sender: TObject);
     procedure bOpenFileClick(Sender: TObject);
@@ -64,6 +70,7 @@ type
     procedure bListenClick(Sender: TObject);
     procedure bDeleteClick(Sender: TObject);
     procedure bSearchClick(Sender: TObject);
+    procedure bExportClick(Sender: TObject);
   private
     { Private declarations }
     type
@@ -83,10 +90,18 @@ type
       recordDetails : TArray<TRecordDetail>;
       editingRecord : Boolean;
       addingRecord : Boolean;
+      exportingRecord : Boolean;
       sortFwd : Boolean;
       savedId : Int64;
       FselectedFilePath : String;
+      FExportIds: TExportIdList;
     procedure SetEditing(const editing : Boolean);
+    procedure SetExporting(const exporting : Boolean);
+    procedure ApplyExportChecksToGrid;
+    procedure TickShownExportRows;
+    procedure AcceptExport;
+    function CurrentExportTitle: string;
+    procedure UpdateListStatus;
     procedure RepairFilePaths;
     procedure LoadRecords(const selectId : Int64);
     procedure ShowSelectedRecord;
@@ -97,6 +112,8 @@ type
     function VerticalScrollBarWidth : Single;
     procedure SetupEscapeToCancel;
     procedure EscapeCancelExecute(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      var KeyChar: WideChar; Shift: TShiftState);
   public
     { Public declarations }
     property SelectedFilePath : String read FselectedFilePath;
@@ -115,6 +132,7 @@ uses
 {$ENDIF}
   FireDAC.Stan.Param,
   Constants, Configuration, Data, PlayAudio.Form, NameSearch.Form,
+  Export.Package,
   Hash_Ops, FMX.Grid_Ops, Str_Ops;
 
 {$R *.fmx}
@@ -145,7 +163,7 @@ begin
     Exit;
   end; // if
 
-  eName.Text := sgFiles.Cells[0, row];
+  eName.Text := sgFiles.Cells[1, row];
   eAlternateNames.Text := recordDetails[row].AlternateTitle;
   ePerformer.Text := recordDetails[row].Performer;
   memNotes.Text := recordDetails[row].Notes;
@@ -238,6 +256,219 @@ begin
   pOptions.Visible := not editing;
   pEdit.Visible := editing;
 end;
+
+//***************************************************************************
+//
+// OPERATION : Enter or leave audio export mode.
+//
+//             The Select column is shown, catalogue actions are hidden,
+//             and Search / Filter stay available. The current row is
+//             pre-ticked when export mode starts.
+//
+// I/P       : exporting : Boolean - True to enter export mode.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.SetExporting(const exporting : Boolean);
+var
+  row: Integer;
+
+begin
+  exportingRecord := exporting;
+  ccSelect.Visible := exporting;
+  ccSelect.ReadOnly := True;
+
+  bAdd.Visible := not exporting;
+  bEdit.Visible := not exporting;
+  bDelete.Visible := not exporting;
+  bListen.Visible := not exporting;
+  bExport.Visible := not exporting;
+  bSearch.Visible := True;
+  sbFilter.Visible := True;
+
+  pOptions.Visible := True;
+  pEdit.Visible := exporting;
+  sgFiles.Enabled := True;
+  if exporting then
+  begin
+    bAccept.Hint := 'Export';
+  end // if
+  else
+  begin
+    bAccept.Hint := 'Accept';
+  end; // else
+
+  if exporting then
+  begin
+    FExportIds.Clear;
+    row := sgFiles.Selected;
+    if (row >= 0) and (row < Length(recordDetails)) then
+    begin
+      FExportIds.Include(recordDetails[row].Id);
+    end; // if
+    ApplyExportChecksToGrid;
+  end // if
+  else
+  begin
+    FExportIds.Clear;
+  end; // else
+
+  UpdateListStatus;
+  LayoutFileColumns;
+end; // SetExporting
+
+//***************************************************************************
+//
+// OPERATION : Refresh the Select checkboxes from the ticked audio ids.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.ApplyExportChecksToGrid;
+var
+  ids: TArray<Int64>;
+  row: Integer;
+
+begin
+  SetLength(ids, Length(recordDetails));
+  for row := 0 to High(recordDetails) do
+  begin
+    ids[row] := recordDetails[row].Id;
+  end; // for
+  ApplyExportChecks(sgFiles, 0, ids, FExportIds);
+end; // ApplyExportChecksToGrid
+
+//***************************************************************************
+//
+// OPERATION : Tick every audio file currently shown in the grid, including
+//             rows that are scrolled off-screen. Hidden catalogue rows
+//             that are not in the current list are left unchanged.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.TickShownExportRows;
+var
+  row: Integer;
+
+begin
+  if (not exportingRecord) or (FExportIds = nil) then
+  begin
+    Exit;
+  end; // if
+
+  for row := 0 to High(recordDetails) do
+  begin
+    FExportIds.Include(recordDetails[row].Id);
+  end; // for
+
+  ApplyExportChecksToGrid;
+  UpdateListStatus;
+end; // TickShownExportRows
+
+//***************************************************************************
+//
+// OPERATION : Return the title of the first ticked audio file, for the
+//             default package file name.
+//
+// I/P       : None
+//
+// O/P       : string - Title, or blank when nothing is ticked.
+//
+//***************************************************************************
+function TfManageAudio.CurrentExportTitle: string;
+var
+  row: Integer;
+  ids: TArray<Int64>;
+
+begin
+  Result := '';
+  ids := FExportIds.ToArray;
+  if Length(ids) = 0 then
+  begin
+    Exit;
+  end; // if
+
+  for row := 0 to High(recordDetails) do
+  begin
+    if recordDetails[row].Id = ids[0] then
+    begin
+      Result := sgFiles.Cells[1, row];
+      Exit;
+    end; // if
+  end; // for
+end; // CurrentExportTitle
+
+//***************************************************************************
+//
+// OPERATION : Save the ticked audio files to a new .pdl package.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.AcceptExport;
+var
+  fileName: string;
+
+begin
+  if (FExportIds = nil) or (FExportIds.Count = 0) then
+  begin
+    FMX.Dialogs.ShowMessage('Tick at least one audio file to export.');
+    Exit;
+  end; // if
+
+  if not ChooseNewPdlFile(Self, SuggestedPdlName(CurrentExportTitle),
+    fileName) then
+  begin
+    Exit;
+  end; // if
+
+  try
+    WriteExportPackage(fileName, ekAudio, FExportIds.ToArray);
+  except
+    on E: Exception do
+    begin
+      FMX.Dialogs.ShowMessage('The package could not be written.' +
+        sLineBreak + sLineBreak + E.Message);
+      Exit;
+    end; // on
+  end; // try
+
+  FMX.Dialogs.ShowMessage('Exported to ' + fileName);
+  SetExporting(False);
+end; // AcceptExport
+
+//***************************************************************************
+//
+// OPERATION : Show the audio list count, and the export selection count
+//             while export mode is active.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.UpdateListStatus;
+begin
+  if lblListStatus = nil then
+  begin
+    Exit;
+  end; // if
+
+  lblListStatus.Text := Format('%d audio file(s)', [sgFiles.RowCount]);
+  if exportingRecord and (FExportIds <> nil) then
+  begin
+    lblListStatus.Text := ExportStatusText(lblListStatus.Text,
+      FExportIds.Count);
+  end; // if
+end; // UpdateListStatus
 
 //***************************************************************************
 //
@@ -395,19 +626,20 @@ begin
     begin
       SetLength(recordDetails, row + 1);
       sgFiles.RowCount := row + 1;
-      sgFiles.Cells[0, row] :=
-        DataModule1.query.FieldByName('title').AsString;
+      sgFiles.Cells[0, row] := ExportCheckText(False);
       sgFiles.Cells[1, row] :=
-        DataModule1.query.FieldByName('chanter').AsString;
+        DataModule1.query.FieldByName('title').AsString;
       sgFiles.Cells[2, row] :=
-        DataModule1.query.FieldByName('bagpipes').AsString;
+        DataModule1.query.FieldByName('chanter').AsString;
       sgFiles.Cells[3, row] :=
-        DataModule1.query.FieldByName('drums').AsString;
+        DataModule1.query.FieldByName('bagpipes').AsString;
       sgFiles.Cells[4, row] :=
-        DataModule1.query.FieldByName('harmonies').AsString;
+        DataModule1.query.FieldByName('drums').AsString;
       sgFiles.Cells[5, row] :=
-        DataModule1.query.FieldByName('otherInstruments').AsString;
+        DataModule1.query.FieldByName('harmonies').AsString;
       sgFiles.Cells[6, row] :=
+        DataModule1.query.FieldByName('otherInstruments').AsString;
+      sgFiles.Cells[7, row] :=
         DataModule1.query.FieldByName('scoreAvailable').AsString;
 
       recordDetails[row].Id :=
@@ -451,6 +683,11 @@ begin
     sgFiles.Selected := -1;
 
   ShowSelectedRecord;
+  if exportingRecord then
+  begin
+    ApplyExportChecksToGrid;
+  end; // if
+  UpdateListStatus;
   LayoutFileColumns;
 end; // LoadRecords
 
@@ -513,6 +750,12 @@ end;
 //***************************************************************************
 procedure TfManageAudio.bCancelClick(Sender: TObject);
 begin
+  if exportingRecord then
+  begin
+    SetExporting(False);
+    Exit;
+  end; // if
+
   addingRecord := False;
   SetEditing(FALSE);
   ShowSelectedRecord;
@@ -540,6 +783,30 @@ begin
 
   eName.SetFocus;
 end;
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfManageAudio.bExportClick(Sender: TObject);
+begin
+  if editingRecord or exportingRecord then
+  begin
+    Exit;
+  end; // if
+  if sgFiles.RowCount <= 0 then
+  begin
+    FMX.Dialogs.ShowMessage('There are no audio files to export.');
+    Exit;
+  end; // if
+
+  SetExporting(True);
+end; // bExportClick
 
 //***************************************************************************
 //
@@ -641,7 +908,7 @@ begin
       var
         row: Integer;
       begin
-        row := NameSearchFindRow(sgFiles, AText, startRow);
+        row := NameSearchFindRow(sgFiles, AText, startRow, 1);
         if row >= 0 then
         begin
           sgFiles.Selected := row;
@@ -670,7 +937,11 @@ end; // bSearchClick
 //***************************************************************************
 procedure TfManageAudio.bListenClick(Sender: TObject);
 begin
-  sgFilesCellDblClick(sgFiles.Columns[0], sgFiles.Row);
+  if exportingRecord then
+  begin
+    Exit;
+  end; // if
+  sgFilesCellDblClick(scTitle, sgFiles.Row);
 end;
 
 //***************************************************************************
@@ -744,7 +1015,7 @@ end; // VerticalScrollBarWidth
 //***************************************************************************
 procedure TfManageAudio.LayoutFileColumns;
 begin
-  ResizeGridColumns(sgFiles, [7, 1, 1, 1, 1, 1, 2]);
+  ResizeGridColumns(sgFiles, [1, 7, 1, 1, 1, 1, 1, 2]);
 end; // LayoutFileColumns
 
 //***************************************************************************
@@ -790,7 +1061,8 @@ end;
 
 //***************************************************************************
 //
-// OPERATION : Wire Escape to cancel the modal dialog without accepting.
+// OPERATION : Wire Escape to cancel the modal dialog without accepting,
+//             and handle Ctrl-A on the form.
 //
 // I/P       : None
 //
@@ -808,6 +1080,8 @@ begin
   act.ActionList := actions;
   act.ShortCut := vkEscape;
   act.OnExecute := EscapeCancelExecute;
+
+  OnKeyDown := FormKeyDown;
 end; // SetupEscapeToCancel
 
 //***************************************************************************
@@ -821,19 +1095,81 @@ end; // SetupEscapeToCancel
 //***************************************************************************
 procedure TfManageAudio.EscapeCancelExecute(Sender: TObject);
 begin
+  if exportingRecord then
+  begin
+    SetExporting(False);
+    Exit;
+  end; // if
+
   FselectedFilePath := '';
   ModalResult := mrCancel;
 end; // EscapeCancelExecute
+
+//***************************************************************************
+//
+// OPERATION : In export mode, tick every audio file currently shown in
+//             the grid when Ctrl-A is pressed. Text fields keep the
+//             usual select-all behaviour.
+//
+// I/P       : Sender : TObject - The form.
+//
+//             Key / KeyChar / Shift - Keystroke details.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.FormKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+var
+  focusedObj: TObject;
+
+begin
+  if exportingRecord and (Key = vkA) and (ssCtrl in Shift) and
+     (not (ssAlt in Shift)) then
+  begin
+    focusedObj := nil;
+    if Focused <> nil then
+    begin
+      focusedObj := Focused.GetObject;
+    end; // if
+
+    if (not (focusedObj is TCustomEdit)) and
+       (not (focusedObj is TCustomMemo)) then
+    begin
+      TickShownExportRows;
+      Key := 0;
+      KeyChar := #0;
+    end; // if
+  end; // if
+end; // FormKeyDown
+
 procedure TfManageAudio.FormCreate(Sender: TObject);
 begin
   SetupEscapeToCancel;
   FselectedFilePath := '';
   addingRecord := False;
+  exportingRecord := False;
+  FExportIds := TExportIdList.Create;
+  ccSelect.Visible := False;
   SetEditing(FALSE);
 
   sortFwd := progConfig.ReadBool('ManageAudio', 'SortAscending', True);
   LoadRecords(-1);
 end; // FormCreate
+
+//***************************************************************************
+//
+// OPERATION : Free the export selection list.
+//
+// I/P       : Sender : TObject - The form being destroyed.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.FormDestroy(Sender: TObject);
+begin
+  FreeAndNil(FExportIds);
+end; // FormDestroy
 
 //***************************************************************************
 //
@@ -847,6 +1183,14 @@ end; // FormCreate
 procedure TfManageAudio.sgFilesCellClick(const Column: TColumn;
   const Row: Integer);
 begin
+  if exportingRecord and (Column = ccSelect) and
+     (Row >= 0) and (Row < Length(recordDetails)) then
+  begin
+    FExportIds.Toggle(recordDetails[Row].Id);
+    sgFiles.Cells[0, Row] :=
+      ExportCheckText(FExportIds.Contains(recordDetails[Row].Id));
+    UpdateListStatus;
+  end; // if
   ShowSelectedRecord;
 end;
 
@@ -870,7 +1214,7 @@ var
   fPlayAudio : TfPlayAudio;
 
 begin
-  if editingRecord then
+  if editingRecord or exportingRecord then
   begin
     Exit;
   end; // if
@@ -906,7 +1250,7 @@ begin
 
   fPlayAudio := TfPlayAudio.Create(self);
   try
-    fPlayAudio.PlayFile(FselectedFilePath, sgFiles.Cells[0, Row]);
+    fPlayAudio.PlayFile(FselectedFilePath, sgFiles.Cells[1, Row]);
     fPlayAudio.ShowModal;
   finally
     fPlayAudio.Free;
@@ -952,6 +1296,12 @@ var
   existingTitle : String;
 
 begin
+  if exportingRecord then
+  begin
+    AcceptExport;
+    Exit;
+  end; // if
+
   fileName := Trim(eName.Text);
   filePath := Trim(lRelativeFileName.Text);
   if fileName = '' then

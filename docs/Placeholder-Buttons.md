@@ -16,7 +16,7 @@ Last reviewed: 2026-12-15 (Manage Sets item ops done)
 
 ---
 
-## Manage PDFs (`ManagePDFs.Form`)
+## Manage Scores (`ManagePDFs.Form`)
 
 | Control | Hint / role | Status | Intended behaviour | Notes |
 |---------|-------------|--------|--------------------|-------|
@@ -28,7 +28,7 @@ Last reviewed: 2026-12-15 (Manage Sets item ops done)
 
 | Control | Hint / role | Status | Intended behaviour | Notes |
 |---------|-------------|--------|--------------------|-------|
-| `bDelete` | Delete | stub | Delete the selected audio row and any score link; do **not** delete files; refuse if linked inappropriately | Same stub pattern as Manage PDFs |
+| `bDelete` | Delete | stub | Delete the selected audio row and any score link; do **not** delete files; refuse if linked inappropriately | Same stub pattern as Manage Scores |
 | `bSearch` | Search | done | Free-text / find UI for the audio grid | 2026-12-15 — `NameSearch.Form` |
 
 ## Manage Sets (`ManageSets.Form`)
@@ -39,9 +39,9 @@ Last reviewed: 2026-12-15 (Manage Sets item ops done)
 | `sbFilter` | Filter | disabled + stub | Filter the sets list | Click only clears pressed state |
 | `bAccept` | Accept | stub | Accept in-form edit (item notes / Panel4 mode) | Set create/edit already uses `SetEdit`; dialog OK is via **View** |
 | `bCancel` | Cancel | stub | Cancel in-form edit | Dialog cancel is via Escape; FMX hint currently says "Accept" — fix when wiring |
-| `bMoveUp` | Move PDF up | done | Swap `itemOrder` with the previous set item | 2026-12-15 — selection follows the moved row |
-| `bMoveDown` | Move PDF down | done | Swap `itemOrder` with the next set item | 2026-12-15 |
-| `bRemovePDF` | Remove PDF | done | `DELETE` selected row from `set_items` | 2026-12-15 — confirms; does not delete the PDF file |
+| `bMoveUp` | Move score up | done | Swap `itemOrder` with the previous set item | 2026-12-15 — selection follows the moved row |
+| `bMoveDown` | Move score down | done | Swap `itemOrder` with the next set item | 2026-12-15 |
+| `bRemovePDF` | Remove score | done | `DELETE` selected row from `set_items` | 2026-12-15 — confirms; does not delete the score file |
 
 ### Related (hidden)
 
@@ -49,7 +49,7 @@ Last reviewed: 2026-12-15 (Manage Sets item ops done)
 |---------|--------|-------|
 | `Panel4` Accept / Cancel | hidden + stub | Same handlers as `bAccept` / `bCancel`; reserved for future item-notes edit mode (`Panel4.Visible := False`) |
 
-## Select PDFs (`SelectPDFs.Form`)
+## Select scores (`SelectPDFs.Form`)
 
 | Control | Hint / role | Status | Intended behaviour | Notes |
 |---------|-------------|--------|--------------------|-------|
@@ -66,8 +66,8 @@ Last reviewed: 2026-12-15 (Manage Sets item ops done)
 ## Suggested implementation order
 
 1. ~~**Manage Sets item ops** — Remove PDF, Move up, Move down~~ *(done 2026-12-15)*
-2. **Deletes** — Manage PDFs / Manage Audio delete with referential checks.
-3. ~~**PDF ↔ audio link** — Manage PDFs `bAudio` / linking form~~ *(done 2026-12-17; playback-while-viewing still later)*
+2. **Deletes** — Manage Scores / Manage Audio delete with referential checks.
+3. ~~**Score ↔ audio link** — Manage Scores `bAudio` / linking form~~ *(done 2026-12-17; playback-while-viewing still later)*
 4. ~~**Search** — wire `bSearch`~~ *(done 2026-12-15)*; **Filter** — enable Manage Sets / remaining filter work when criteria exist.
 5. **Play Audio repeat** — `sbRepeat`.
 6. **Manage Sets in-form Accept/Cancel** — only if Panel4 item-notes editing is still desired; otherwise remove or repurpose the controls.
@@ -98,4 +98,4 @@ Annotation tools on Main (**Shape**, **Move**, etc.) have real overlay behaviour
 | Date | Form | Control | Notes |
 |------|------|---------|-------|
 | 2026-12-15 | Manage Sets | `bMoveUp`, `bMoveDown`, `bRemovePDF` | Reorder via temp `itemOrder` swap; remove confirms and keeps score on disk |
-| 2026-12-17 | Manage PDFs | `bAudio` | Opens linking editor; add/remove/listen/notes for score-audio pairs |
+| 2026-12-17 | Manage Scores | `bAudio` | Opens linking editor; add/remove/listen/notes for score-audio pairs |

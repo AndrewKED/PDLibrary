@@ -74,7 +74,7 @@ This works well for the current data and for planned additions: a new feature (e
 
 ### Where the buttons go
 
-- **Manage PDFs:** **Export** button for the selected PDF(s).
+- **Manage Scores:** **Export** button for the selected score(s).
 - **Manage Audio:** **Export** button for the selected audio file(s).
 - **Manage Sets:** **Export** button for the selected set(s).
 
@@ -84,7 +84,7 @@ Each Export button opens the export preparation form for its kind of item.
 
 One shared form, configured by the calling Manage form. It shows what is about to be exported, lets the user choose what to include, and chooses the target file.
 
-| Option | PDFs | Audio | Sets | Default |
+| Option | Scores | Audio | Sets | Default |
 |--------|:----:|:-----:|:----:|---------|
 | Include the files themselves (off = metadata only) | Yes | Yes | Yes | On |
 | Include catalogue details (title, composer, notes, ...) | Yes | Yes | Yes | On |
@@ -96,16 +96,16 @@ One shared form, configured by the calling Manage form. It shows what is about t
 
 - **Target:** *New package* (asks for a file name) or *Add to existing package* (asks for an existing `.pdl` file, and shows its current contents).
 - **Metadata only** (files switched off) is for PCs that already have the same music library. The package is tiny, and the import matches files by hash.
-- **Annotations default to off**, because they are often personal practice notes. The last-used choices are remembered per kind (PDFs, audio, sets) in `config.ini`.
-- A summary line updates as options change, e.g. "3 PDFs, 5 audio files, 2 sets, 48 MB".
-- For audio exports, "include links" adds the link records only. The linked PDFs are not included, so the import can only restore a link when the PDF is already present.
+- **Annotations default to off**, because they are often personal practice notes. The last-used choices are remembered per kind (scores, audio, sets) in `config.ini`.
+- A summary line updates as options change, e.g. "3 scores, 5 audio files, 2 sets, 48 MB".
+- For audio exports, "include links" adds the link records only. The linked scores are not included, so the import can only restore a link when the score is already present.
 
 ### Adding to an existing package
 
-Typical use: export one or more sets, then go to Manage PDFs and add a few extra PDFs to the same file.
+Typical use: export one or more sets, then go to Manage Scores and add a few extra scores to the same file.
 
 - The existing manifest is read and the new items are merged into it by hash. A file already in the package is not added again.
-- If any selected item is already in the package, a **warning is shown before anything is changed**, listing the duplicates (e.g. "2 PDFs and 1 set are already in this package. Their details will be replaced with the current ones from this library."). Buttons: **Continue** and **Cancel**. Cancel leaves the package untouched.
+- If any selected item is already in the package, a **warning is shown before anything is changed**, listing the duplicates (e.g. "2 scores and 1 set are already in this package. Their details will be replaced with the current ones from this library."). Buttons: **Continue** and **Cancel**. Cancel leaves the package untouched.
 - On Continue, each duplicate's metadata in the package is **overwritten** with the new export (the newer export wins). The file itself is not copied again, since the hash is unchanged.
 - If an earlier run included a PDF as metadata only and this run includes the file, the file is added. The reverse (removing a file) does not happen: adding never removes anything.
 - `System.Zip` cannot replace or delete an entry in place (and `manifest.json` must change), so the package is rewritten: copy the existing entries plus the new ones into a temporary file in the same folder, then replace the original. If anything fails, the original package is untouched.
@@ -129,7 +129,7 @@ One **Import** button on the **main screen left menu**. Dropping a `.pdl` file o
 Import first opens the package in a **package viewer**, which changes nothing:
 
 - Header: app and version that wrote it, created / last modified, and the list of export runs that built it.
-- Tree or tabbed lists: sets (with their items in order), PDFs, audio files and links. Each row shows whether the file is included or metadata only, whether annotations are included, and the file size.
+- Tree or tabbed lists: sets (with their items in order), scores, audio files and links. Each row shows whether the file is included or metadata only, whether annotations are included, and the file size.
 - Each row also shows its status against this library (see the table below), so the user can see at a glance what an import would do.
 - Buttons: **Import…** (continues to the import choices) and **Close**.
 
@@ -226,7 +226,7 @@ Options:
 - Restore checks the backup's schema version. An older backup is upgraded by the migration system after it is restored. A backup from a newer version is refused.
 - The program reopens the database afterwards.
 
-Merging two libraries is done with an ordinary `.pdl` export of everything (all sets, PDFs and audio ticked) and Import, not with Restore.
+Merging two libraries is done with an ordinary `.pdl` export of everything (all sets, scores and audio ticked) and Import, not with Restore.
 
 ## Other ideas
 
@@ -246,13 +246,13 @@ Merging two libraries is done with an ordinary `.pdl` export of everything (all 
 2. Manifest JSON writer/reader; export preparation form (new package); package viewer; import of a single PDF with its linked audio; hash matching; Import button on the left menu.
 3. Audio-only and set export/import; *add to existing package*; path clash handling; one-at-a-time details and annotation conflict dialogs with bulk options.
 4. Full backup and restore (database only first, then database and files).
-5. Check-box multi-select in Manage PDFs / Audio / Sets.
+5. Check-box multi-select in Manage Scores / Audio / Sets.
 6. Annotations-only packages, combined-PDF print export, `.pdl` file association and drag-and-drop import, automatic backups.
 
 ## Decided
 
 - Package file extension: **`.pdl`**. Project rename and data-folder move are done manually.
-- **Import**, **Backup** and **Restore** are on the main screen left menu. **Export** buttons are on Manage PDFs, Manage Audio and Manage Sets.
+- **Import**, **Backup** and **Restore** are on the main screen left menu. **Export** buttons are on Manage Scores, Manage Audio and Manage Sets.
 - An **export preparation form** chooses what to include, and whether to create a new package or **add to an existing one**.
 - Import starts with a **package viewer** that shows the contents without changing anything.
 - Package metadata is **database-agnostic JSON**.

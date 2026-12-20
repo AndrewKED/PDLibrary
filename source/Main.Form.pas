@@ -15,20 +15,17 @@ uses
   System.UITypes,
   System.Classes,
   FMX.Types,
-  FMX.Controls,
-  FMX.Forms,
+  FMX.Controls, CPDrv, FMX.StdCtrls, FMX.Layouts, FMX.Media,
+  FMX.Controls.Presentation,
+  FMX.Forms, FMX.ListBox,
   FMX.Dialogs,
   FMX.DialogService.Sync,
-  FMX.Controls.Presentation,
-  FMX.StdCtrls,
   DX.Pdf.Viewer.FMX,
   DX.Pdf.Document,
   Pdf.PageTurn.Touch,
   Pdf.Markup.Overlay,
   Score.Annotations,
-  CPDrv,
-  Footswitch.Serial, Audio.Transport, Metronome.Transport,
-  FMX.Media, FMX.ListBox, FMX.Layouts;
+  Footswitch.Serial, Audio.Transport, Metronome.Transport;
 
 type
   TSetSessionItem = record
@@ -699,7 +696,7 @@ begin
   HideRightMenu;
   if (FPdfViewer = nil) or (not FPdfViewer.IsDocumentLoaded) then
   begin
-    ShowMessage('Open a PDF before annotating.');
+    ShowMessage('Open a score before annotating.');
     Exit;
   end; // if
 
@@ -710,7 +707,7 @@ begin
 
   if FScoreId < 0 then
   begin
-    ShowMessage('This PDF is not in the catalog. Annotations will not be saved until it is added under Manage PDFs.');
+    ShowMessage('This score is not in the catalog. Annotations will not be saved until it is added under Manage Scores.');
   end; // if
 
   ShowToolbar(tkAnnotations);
@@ -1102,7 +1099,7 @@ begin
   begin
     if not ASilent then
     begin
-      ShowMessage('Open a PDF before playing its audio.');
+      ShowMessage('Open a score before playing its audio.');
     end; // if
     Exit;
   end; // if
@@ -1112,7 +1109,7 @@ begin
   begin
     if not ASilent then
     begin
-      ShowMessage('This PDF is not in the catalog, so it has no linked audio.');
+      ShowMessage('This score is not in the catalog, so it has no linked audio.');
     end; // if
     Exit;
   end; // if
@@ -1130,7 +1127,7 @@ begin
     begin
       if not ASilent then
       begin
-        ShowMessage('No audio is linked to this PDF.');
+        ShowMessage('No audio is linked to this score.');
       end; // if
       Exit;
     end; // if
@@ -1814,7 +1811,7 @@ begin
 
   if FScoreId < 0 then
   begin
-    ShowMessage('Annotations were not saved because this PDF is not in the catalog.');
+    ShowMessage('Annotations were not saved because this score is not in the catalog.');
     Exit;
   end; // if
 
@@ -2320,11 +2317,11 @@ begin
     ClearSetSession;
     if skipped > 0 then
     begin
-      ShowMessage('None of the PDFs in this set could be found on disk.');
+      ShowMessage('None of the scores in this set could be found on disk.');
     end // if
     else
     begin
-      ShowMessage('This set has no PDFs to open.');
+      ShowMessage('This set has no scores to open.');
     end; // else
     Exit;
   end; // if

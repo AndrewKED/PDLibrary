@@ -3,7 +3,7 @@ object fSelectPDF: TfSelectPDF
   Top = 0
   BorderIcons = [biSystemMenu]
   BorderStyle = Single
-  Caption = 'Select PDF'
+  Caption = 'Select score'
   ClientHeight = 533
   ClientWidth = 960
   Position = ScreenCenter

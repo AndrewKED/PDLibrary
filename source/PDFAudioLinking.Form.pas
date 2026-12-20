@@ -446,7 +446,7 @@ begin
   sortFwd := progConfig.ReadBool('PDFAudioLinking', 'SortAscending', True);
   memNotes.ReadOnly := False;
   Panel4.Visible := False;
-  Caption := 'PDF audio links';
+  Caption := 'Score audio links';
   UpdateButtons;
 end; // FormCreate
 
@@ -615,7 +615,7 @@ begin
       newLinkId := DataModule1.query.FieldByName('id').AsLargeInt;
       DataModule1.query.Close;
       LoadLinks(newLinkId);
-      FMX.Dialogs.ShowMessage('That audio file is already linked to this PDF.');
+      FMX.Dialogs.ShowMessage('That audio file is already linked to this score.');
       Exit;
     end; // if
   finally

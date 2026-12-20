@@ -3,7 +3,7 @@ object fPdfPreview: TfPdfPreview
   Top = 0
   BorderIcons = [biSystemMenu]
   BorderStyle = Single
-  Caption = 'PDF preview'
+  Caption = 'Score preview'
   ClientHeight = 480
   ClientWidth = 640
   Position = ScreenCenter

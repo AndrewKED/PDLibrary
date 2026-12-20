@@ -13,6 +13,7 @@ object fManageAudio: TfManageAudio
   FormFactor.Devices = [Desktop]
   OnActivate = FormActivate
   OnCreate = FormCreate
+  OnDestroy = FormDestroy
   OnResize = FormResize
   DesignerMasterStyle = 0
   object OpenDialog: TOpenDialog
@@ -21,6 +22,15 @@ object fManageAudio: TfManageAudio
     Title = 'Select audio file'
     Left = 335
     Top = 30
+  end
+  object lblListStatus: TLabel
+    Align = Top
+    StyledSettings = [Family, Style, FontColor]
+    Size.Width = 1054.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.HorzAlign = Center
+    TabOrder = 0
   end
   object sgFiles: TStringGrid
     Align = Client
@@ -39,6 +49,16 @@ object fManageAudio: TfManageAudio
     OnCellDblClick = sgFilesCellDblClick
     Viewport.Width = 1054.000000000000000000
     Viewport.Height = 235.000000000000000000
+    object ccSelect: TCheckColumn
+      Header = 'Select'
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+      Visible = False
+    end
     object scTitle: TStringColumn
       HorzAlign = Center
       Header = 'Name (ascending alphabetically)'
@@ -101,7 +121,7 @@ object fManageAudio: TfManageAudio
     end
     object scPDF: TStringColumn
       HorzAlign = Center
-      Header = 'Linked PDF'
+      Header = 'Linked score'
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
@@ -135,7 +155,7 @@ object fManageAudio: TfManageAudio
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 6
+        TabOrder = 7
         Text = '+'
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -157,7 +177,7 @@ object fManageAudio: TfManageAudio
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 5
+        TabOrder = 6
         Text = #61508
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -178,7 +198,7 @@ object fManageAudio: TfManageAudio
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 4
+        TabOrder = 5
         Text = #61944
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -199,7 +219,7 @@ object fManageAudio: TfManageAudio
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 3
+        TabOrder = 4
         Text = #61925
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -228,6 +248,47 @@ object fManageAudio: TfManageAudio
         ParentShowHint = False
         ShowHint = True
         OnClick = bListenClick
+      end
+      object sbFilter: TSpeedButton
+        StaysPressed = True
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Filter'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 460.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        ParentShowHint = False
+        ShowHint = True
+        Text = #57725
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+      end
+      object bExport: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Export'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 550.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 3
+        Text = #62830
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bExportClick
       end
     end
     object pEdit: TPanel

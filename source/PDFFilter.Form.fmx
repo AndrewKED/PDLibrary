@@ -3,7 +3,7 @@ object fPDFFilter: TfPDFFilter
   Top = 0
   BorderIcons = [biSystemMenu]
   BorderStyle = ToolWindow
-  Caption = 'PDF filter'
+  Caption = 'Score filter'
   ClientHeight = 150
   ClientWidth = 775
   Position = ScreenCenter
@@ -22,7 +22,7 @@ object fPDFFilter: TfPDFFilter
     Size.Width = 675.000000000000000000
     Size.Height = 130.000000000000000000
     Size.PlatformDefault = False
-    Text = ' Filter PDF list by...  '
+    Text = ' Filter score list by...  '
     TabOrder = 2
     object eName: TEdit
       Touch.InteractiveGestures = [LongTap, DoubleTap]

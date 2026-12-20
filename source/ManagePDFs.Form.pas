@@ -8,12 +8,13 @@ uses
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
   FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, System.Rtti, FMX.Grid.Style,
   FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox,
-  PDFFilter.Form;
+  PDFFilter.Form, Export.Select;
 
 type
   TfManagePDFs = class(TForm)
     OpenDialog: TOpenDialog;
     sgFiles: TStringGrid;
+    ccSelect: TCheckColumn;
     scTitle: TStringColumn;
     scAudio: TStringColumn;
     pBottom: TPanel;
@@ -50,6 +51,7 @@ type
     lblListStatus: TLabel;
     scGenre: TStringColumn;
     bPreview: TButton;
+    bExport: TButton;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
@@ -70,6 +72,7 @@ type
     procedure FormDestroy(Sender: TObject);
     procedure bPreviewClick(Sender: TObject);
     procedure bSearchClick(Sender: TObject);
+    procedure bExportClick(Sender: TObject);
   private
     { Private declarations }
     type
@@ -87,6 +90,7 @@ type
       recordDetails : TArray<TRecordDetail>;
       editingRecord : Boolean;
       addingRecord : Boolean;
+      exportingRecord : Boolean;
       sortFwd : Boolean;
       savedId : Int64;
       FselectedFilePath : String;
@@ -95,8 +99,14 @@ type
       FFilterCriteria: TPDFFilterCriteria;
       FPreviewCriteria: TPDFFilterCriteria;
       FTotalCount: Integer;
+      FExportIds: TExportIdList;
     procedure SelectGenre(const genreId : Integer);
     procedure SetEditing(const editing : Boolean);
+    procedure SetExporting(const exporting : Boolean);
+    procedure ApplyExportChecksToGrid;
+    procedure TickShownExportRows;
+    procedure AcceptExport;
+    function CurrentExportTitle: string;
     procedure RepairFilePaths;
     procedure LoadRecords(const selectId : Int64);
     procedure ShowSelectedRecord;
@@ -118,6 +128,8 @@ type
     function ResolveSelectedPath(out AFullPath: string): Boolean;
     procedure SetupEscapeToCancel;
     procedure EscapeCancelExecute(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      var KeyChar: WideChar; Shift: TShiftState);
   public
     { Public declarations }
     property SelectedFilePath : String read FselectedFilePath;
@@ -136,6 +148,7 @@ uses
   FireDAC.Stan.Param, Data.DB,
   Constants, Configuration, Data,
   PdfPreview.Form, NameSearch.Form, PDFAudioLinking.Form,
+  Export.Package,
   Hash_Ops, FMX.Grid_Ops, Str_Ops, Character_Ops;
 
 {$R *.fmx}
@@ -197,7 +210,7 @@ begin
     Exit;
   end; // if
 
-  eName.Text := sgFiles.Cells[0, row];
+  eName.Text := sgFiles.Cells[1, row];
   eAlternateNames.Text := recordDetails[row].AlternateTitle;
   eTimeSignature.Text := recordDetails[row].TimeSignature;
   eTempo.Text := recordDetails[row].Tempo;
@@ -286,6 +299,196 @@ begin
   pOptions.Visible := not editing;
   pEdit.Visible := editing;
 end;
+
+//***************************************************************************
+//
+// OPERATION : Enter or leave PDF export mode.
+//
+//             The Select column is shown, catalogue actions are hidden,
+//             and Search / Filter stay available. The current row is
+//             pre-ticked when export mode starts.
+//
+// I/P       : exporting : Boolean - True to enter export mode.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.SetExporting(const exporting : Boolean);
+var
+  row: Integer;
+
+begin
+  exportingRecord := exporting;
+  ccSelect.Visible := exporting;
+  ccSelect.ReadOnly := True;
+
+  bAdd.Visible := not exporting;
+  bEdit.Visible := not exporting;
+  bDelete.Visible := not exporting;
+  bAudio.Visible := not exporting;
+  bView.Visible := not exporting;
+  bPreview.Visible := not exporting;
+  bExport.Visible := not exporting;
+  bSearch.Visible := True;
+  sbFilter.Visible := True;
+
+  pOptions.Visible := True;
+  pEdit.Visible := exporting;
+  sgFiles.Enabled := True;
+  if exporting then
+  begin
+    bAccept.Hint := 'Export';
+  end // if
+  else
+  begin
+    bAccept.Hint := 'Accept';
+  end; // else
+
+  if exporting then
+  begin
+    FExportIds.Clear;
+    row := sgFiles.Selected;
+    if (row >= 0) and (row < Length(recordDetails)) then
+    begin
+      FExportIds.Include(recordDetails[row].Id);
+    end; // if
+    ApplyExportChecksToGrid;
+  end // if
+  else
+  begin
+    FExportIds.Clear;
+  end; // else
+
+  UpdateListStatus;
+  LayoutFileColumns;
+end; // SetExporting
+
+//***************************************************************************
+//
+// OPERATION : Refresh the Select checkboxes from the ticked PDF ids.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.ApplyExportChecksToGrid;
+var
+  ids: TArray<Int64>;
+  row: Integer;
+
+begin
+  SetLength(ids, Length(recordDetails));
+  for row := 0 to High(recordDetails) do
+  begin
+    ids[row] := recordDetails[row].Id;
+  end; // for
+  ApplyExportChecks(sgFiles, 0, ids, FExportIds);
+end; // ApplyExportChecksToGrid
+
+//***************************************************************************
+//
+// OPERATION : Tick every PDF currently shown in the grid, including rows
+//             that are scrolled off-screen. Hidden catalogue rows that
+//             are not in the current list are left unchanged.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.TickShownExportRows;
+var
+  row: Integer;
+
+begin
+  if (not exportingRecord) or (FExportIds = nil) then
+  begin
+    Exit;
+  end; // if
+
+  for row := 0 to High(recordDetails) do
+  begin
+    FExportIds.Include(recordDetails[row].Id);
+  end; // for
+
+  ApplyExportChecksToGrid;
+  UpdateListStatus;
+end; // TickShownExportRows
+
+//***************************************************************************
+//
+// OPERATION : Return the title of the first ticked PDF, for the default
+//             package file name.
+//
+// I/P       : None
+//
+// O/P       : string - Title, or blank when nothing is ticked.
+//
+//***************************************************************************
+function TfManagePDFs.CurrentExportTitle: string;
+var
+  row: Integer;
+  ids: TArray<Int64>;
+
+begin
+  Result := '';
+  ids := FExportIds.ToArray;
+  if Length(ids) = 0 then
+  begin
+    Exit;
+  end; // if
+
+  for row := 0 to High(recordDetails) do
+  begin
+    if recordDetails[row].Id = ids[0] then
+    begin
+      Result := sgFiles.Cells[1, row];
+      Exit;
+    end; // if
+  end; // for
+end; // CurrentExportTitle
+
+//***************************************************************************
+//
+// OPERATION : Save the ticked PDFs to a new .pdl package.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.AcceptExport;
+var
+  fileName: string;
+
+begin
+  if (FExportIds = nil) or (FExportIds.Count = 0) then
+  begin
+    FMX.Dialogs.ShowMessage('Tick at least one score to export.');
+    Exit;
+  end; // if
+
+  if not ChooseNewPdlFile(Self, SuggestedPdlName(CurrentExportTitle),
+    fileName) then
+  begin
+    Exit;
+  end; // if
+
+  try
+    WriteExportPackage(fileName, ekScores, FExportIds.ToArray);
+  except
+    on E: Exception do
+    begin
+      FMX.Dialogs.ShowMessage('The package could not be written.' +
+        sLineBreak + sLineBreak + E.Message);
+      Exit;
+    end; // on
+  end; // try
+
+  FMX.Dialogs.ShowMessage('Exported to ' + fileName);
+  SetExporting(False);
+end; // AcceptExport
 
 //***************************************************************************
 //
@@ -445,13 +648,13 @@ begin
   begin
     sbFilter.Text := CHAR_FA_FILTERED;
     sbFilter.IsPressed := True;
-    sbFilter.Hint := 'Clear PDF list filter';
+    sbFilter.Hint := 'Clear score list filter';
   end // if
   else
   begin
     sbFilter.Text := CHAR_FA_UNFILTERED;
     sbFilter.IsPressed := False;
-    sbFilter.Hint := 'Filter PDF list';
+    sbFilter.Hint := 'Filter score list';
   end; // else
 end; // UpdateFilterButton
 
@@ -469,8 +672,14 @@ begin
   end // if
   else
   begin
-    lblListStatus.Text := Format('%d PDFs', [FTotalCount]);
+    lblListStatus.Text := Format('%d scores', [FTotalCount]);
   end; // else
+
+  if exportingRecord and (FExportIds <> nil) then
+  begin
+    lblListStatus.Text := ExportStatusText(lblListStatus.Text,
+      FExportIds.Count);
+  end; // if
 end; // UpdateListStatus
 
 procedure TfManagePDFs.LoadFilterSettings;
@@ -673,17 +882,18 @@ begin
         DataModule1.query.FieldByName('genre').AsInteger;
       recordDetails[row].Composer :=
         DataModule1.query.FieldByName('composer').AsString;
-      sgFiles.Cells[0, row] :=
+      sgFiles.Cells[0, row] := ExportCheckText(False);
+      sgFiles.Cells[1, row] :=
         DataModule1.query.FieldByName('title').AsString;
-      sgFiles.Cells[1, row] := GenreName(recordDetails[row].Genre);
-      sgFiles.Cells[2, row] := recordDetails[row].TimeSignature;
+      sgFiles.Cells[2, row] := GenreName(recordDetails[row].Genre);
+      sgFiles.Cells[3, row] := recordDetails[row].TimeSignature;
       if DataModule1.query.FieldByName('audioAvailable').AsInteger = 0 then
       begin
-        sgFiles.Cells[3, row] := 'None';
+        sgFiles.Cells[4, row] := 'None';
       end // if
       else
       begin
-        sgFiles.Cells[3, row] :=
+        sgFiles.Cells[4, row] :=
           IntToStr(DataModule1.query.FieldByName('audioAvailable').AsInteger);
       end; // else
       if recordDetails[row].Id = selectId then
@@ -711,6 +921,10 @@ begin
   end; // else
 
   ShowSelectedRecord;
+  if exportingRecord then
+  begin
+    ApplyExportChecksToGrid;
+  end; // if
   UpdateListStatus;
   LayoutFileColumns;
 end; // LoadRecords
@@ -778,7 +992,7 @@ var
   dlg: TfPDFAudioLinking;
 
 begin
-  if editingRecord then
+  if editingRecord or exportingRecord then
   begin
     Exit;
   end; // if
@@ -790,7 +1004,7 @@ begin
 
   dlg := TfPDFAudioLinking.Create(Self);
   try
-    dlg.Execute(recordDetails[row].Id, sgFiles.Cells[0, row]);
+    dlg.Execute(recordDetails[row].Id, sgFiles.Cells[1, row]);
   finally
     FreeAndNil(dlg);
   end; // try
@@ -808,6 +1022,12 @@ end; // bAudioClick
 //***************************************************************************
 procedure TfManagePDFs.bCancelClick(Sender: TObject);
 begin
+  if exportingRecord then
+  begin
+    SetExporting(False);
+    Exit;
+  end; // if
+
   addingRecord := False;
   SetEditing(FALSE);
   ShowSelectedRecord;
@@ -835,6 +1055,30 @@ begin
 
   eName.SetFocus;
 end;
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfManagePDFs.bExportClick(Sender: TObject);
+begin
+  if editingRecord or exportingRecord then
+  begin
+    Exit;
+  end; // if
+  if sgFiles.RowCount <= 0 then
+  begin
+    FMX.Dialogs.ShowMessage('There are no scores to export.');
+    Exit;
+  end; // if
+
+  SetExporting(True);
+end; // bExportClick
 
 //***************************************************************************
 //
@@ -971,6 +1215,10 @@ var
   dlg: TfPdfPreview;
 
 begin
+  if exportingRecord then
+  begin
+    Exit;
+  end; // if
   if not ResolveSelectedPath(fullPath) then
   begin
     Exit;
@@ -1017,7 +1265,7 @@ begin
       var
         row: Integer;
       begin
-        row := NameSearchFindRow(sgFiles, AText, startRow);
+        row := NameSearchFindRow(sgFiles, AText, startRow, 1);
         if row >= 0 then
         begin
           sgFiles.Selected := row;
@@ -1046,7 +1294,11 @@ end; // bSearchClick
 //***************************************************************************
 procedure TfManagePDFs.bViewClick(Sender: TObject);
 begin
-  sgFilesCellDblClick(sgFiles.Columns[0], sgFiles.Row);
+  if exportingRecord then
+  begin
+    Exit;
+  end; // if
+  sgFilesCellDblClick(scTitle, sgFiles.Row);
 end;
 
 //***************************************************************************
@@ -1160,7 +1412,7 @@ end; // GenreName
 
 procedure TfManagePDFs.LayoutFileColumns;
 begin
-  ResizeGridColumns(sgFiles, [7, 2, 2, 1]);
+  ResizeGridColumns(sgFiles, [1, 7, 2, 2, 1]);
 end; // LayoutFileColumns
 
 //***************************************************************************
@@ -1206,7 +1458,8 @@ end;
 
 //***************************************************************************
 //
-// OPERATION : Wire Escape to cancel the modal dialog without accepting.
+// OPERATION : Wire Escape to cancel the modal dialog without accepting,
+//             and handle Ctrl-A on the form.
 //
 // I/P       : None
 //
@@ -1224,6 +1477,8 @@ begin
   act.ActionList := actions;
   act.ShortCut := vkEscape;
   act.OnExecute := EscapeCancelExecute;
+
+  OnKeyDown := FormKeyDown;
 end; // SetupEscapeToCancel
 
 //***************************************************************************
@@ -1237,9 +1492,54 @@ end; // SetupEscapeToCancel
 //***************************************************************************
 procedure TfManagePDFs.EscapeCancelExecute(Sender: TObject);
 begin
+  if exportingRecord then
+  begin
+    SetExporting(False);
+    Exit;
+  end; // if
+
   FselectedFilePath := '';
   ModalResult := mrCancel;
 end; // EscapeCancelExecute
+
+//***************************************************************************
+//
+// OPERATION : In export mode, tick every PDF currently shown in the grid
+//             when Ctrl-A is pressed. Text fields keep the usual
+//             select-all behaviour.
+//
+// I/P       : Sender : TObject - The form.
+//
+//             Key / KeyChar / Shift - Keystroke details.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.FormKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+var
+  focusedObj: TObject;
+
+begin
+  if exportingRecord and (Key = vkA) and (ssCtrl in Shift) and
+     (not (ssAlt in Shift)) then
+  begin
+    focusedObj := nil;
+    if Focused <> nil then
+    begin
+      focusedObj := Focused.GetObject;
+    end; // if
+
+    if (not (focusedObj is TCustomEdit)) and
+       (not (focusedObj is TCustomMemo)) then
+    begin
+      TickShownExportRows;
+      Key := 0;
+      KeyChar := #0;
+    end; // if
+  end; // if
+end; // FormKeyDown
+
 procedure TfManagePDFs.FormCreate(Sender: TObject);
 var
   n : Integer;
@@ -1248,6 +1548,9 @@ begin
   SetupEscapeToCancel;
   FselectedFilePath := '';
   addingRecord := False;
+  exportingRecord := False;
+  FExportIds := TExportIdList.Create;
+  ccSelect.Visible := False;
   SetEditing(FALSE);
   FFilterEnabled := False;
   FFilterPreviewing := False;
@@ -1286,6 +1589,7 @@ end; // FormCreate
 //***************************************************************************
 procedure TfManagePDFs.FormDestroy(Sender: TObject);
 begin
+  FreeAndNil(FExportIds);
   if (fPDFFilter <> nil) and fPDFFilter.Visible then
   begin
     fPDFFilter.Hide;
@@ -1309,6 +1613,10 @@ end; // FormDestroy
 //***************************************************************************
 procedure TfManagePDFs.sbFilterClick(Sender: TObject);
 begin
+  if editingRecord then
+  begin
+    Exit;
+  end; // if
   if FFilterEnabled and not FFilterPreviewing then
   begin
     FFilterEnabled := False;
@@ -1398,6 +1706,14 @@ end; // FilterCancelled
 procedure TfManagePDFs.sgFilesCellClick(const Column: TColumn;
   const Row: Integer);
 begin
+  if exportingRecord and (Column = ccSelect) and
+     (Row >= 0) and (Row < Length(recordDetails)) then
+  begin
+    FExportIds.Toggle(recordDetails[Row].Id);
+    sgFiles.Cells[0, Row] :=
+      ExportCheckText(FExportIds.Contains(recordDetails[Row].Id));
+    UpdateListStatus;
+  end; // if
   ShowSelectedRecord;
 end;
 
@@ -1420,8 +1736,10 @@ var
   storedPath : String;
 
 begin
-  if editingRecord then
+  if editingRecord or exportingRecord then
+  begin
     Exit;
+  end; // if
   if (Row < 0) or (Row >= Length(recordDetails)) then
     Exit;
 
@@ -1488,11 +1806,17 @@ var
   fileGenre : Integer;
 
 begin
+  if exportingRecord then
+  begin
+    AcceptExport;
+    Exit;
+  end; // if
+
   fileName := Trim(eName.Text);
   filePath := Trim(lRelativeFileName.Text);
   if fileName = '' then
   begin
-    FMX.Dialogs.ShowMessage('Enter a name for this PDF.');
+    FMX.Dialogs.ShowMessage('Enter a name for this score.');
     eName.SetFocus;
     Exit;
   end; // if
@@ -1528,7 +1852,7 @@ begin
     begin
       if TDialogServiceSync.MessageDialog(
            Format(
-             'This PDF is already in the list as "%s".%sAdd another entry for it?',
+             'This score is already in the list as "%s".%sAdd another entry for it?',
              [existingTitle, sLineBreak]),
            TMsgDlgType.mtWarning,
            [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo],

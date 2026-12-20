@@ -15,7 +15,8 @@ uses
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs,
   FMX.DialogService.Sync, FMX.StdCtrls, FMX.Edit, FMX.Controls.Presentation,
   FMX.Layouts, System.Rtti, FMX.Grid.Style, FMX.Grid, FMX.ScrollBox,
-  FMX.Memo.Types, FMX.Memo, FMX.ListBox;
+  FMX.Memo.Types, FMX.Memo, FMX.ListBox,
+  Export.Select;
 
 type
   TfManageSets = class(TForm)
@@ -34,6 +35,7 @@ type
     bAccept: TButton;
     bCancel: TButton;
     sgSets: TStringGrid;
+    ccSelect: TCheckColumn;
     scSetName: TStringColumn;
     gbSetNotes: TGroupBox;
     memSetNotes: TMemo;
@@ -102,6 +104,13 @@ type
       FSplitterRatio: Double;
       FApplyingSplitter: Boolean;
       FSplitterReady: Boolean;
+      exportingRecord: Boolean;
+      FExportIds: TExportIdList;
+    procedure SetExporting(const exporting: Boolean);
+    procedure ApplyExportChecksToGrid;
+    procedure TickShownExportRows;
+    procedure AcceptExport;
+    function CurrentExportTitle: string;
     procedure LoadSets(const selectId: Int64);
     procedure LoadSetItems(const setId: Int64);
     procedure ShowSelectedSet;
@@ -124,6 +133,8 @@ type
     function EditSetDetails(const ATitle: string; var AName, ANotes: string): Boolean;
     procedure SetupEscapeToCancel;
     procedure EscapeCancelExecute(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      var KeyChar: WideChar; Shift: TShiftState);
   public
     property SelectedSetId: Int64 read FSelectedSetId;
   end;
@@ -139,7 +150,8 @@ uses
   FireDAC.Comp.Client, FireDAC.Stan.Param,
   FMX.Grid_Ops,
   Constants, Configuration, Data,
-  SetEdit.Form, SelectPDFs.Form, PdfPreview.Form, NameSearch.Form;
+  SetEdit.Form, SelectPDFs.Form, PdfPreview.Form, NameSearch.Form,
+  Export.Package;
 
 type
   TOpenControl = class(TControl);
@@ -378,7 +390,7 @@ begin
     TOpenControl(sgPDFs).Realign;
   end; // if
 
-  ResizeGridColumns(sgSets, [1]);
+  ResizeGridColumns(sgSets, [1, 7]);
   ResizeGridColumns(sgPDFs, [7, 2, 2]);
 end; // LayoutColumns
 
@@ -652,7 +664,208 @@ procedure TfManageSets.UpdateListStatus;
 begin
   lblListStatus.Text := Format('%d set(s)  |  %d item(s) in selection',
     [Length(setDetails), Length(itemDetails)]);
+  if exportingRecord and (FExportIds <> nil) then
+  begin
+    lblListStatus.Text := ExportStatusText(lblListStatus.Text,
+      FExportIds.Count);
+  end; // if
 end; // UpdateListStatus
+
+//***************************************************************************
+//
+// OPERATION : Enter or leave set export mode.
+//
+//             Only the left-hand sets list is ticked. Catalogue actions
+//             are hidden, Search stays available, and the current set is
+//             pre-ticked when export mode starts.
+//
+// I/P       : exporting : Boolean - True to enter export mode.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.SetExporting(const exporting: Boolean);
+var
+  row: Integer;
+
+begin
+  exportingRecord := exporting;
+  ccSelect.Visible := exporting;
+  ccSelect.ReadOnly := True;
+
+  bAdd.Visible := not exporting;
+  bEdit.Visible := not exporting;
+  bDelete.Visible := not exporting;
+  bView.Visible := not exporting;
+  bExport.Visible := not exporting;
+  bSearch.Visible := True;
+  sbFilter.Visible := True;
+
+  bAddPDF.Visible := not exporting;
+  bMoveUp.Visible := not exporting;
+  bMoveDown.Visible := not exporting;
+  bRemovePDF.Visible := not exporting;
+  bPreviewPDF.Visible := True;
+
+  pSetOptions.Visible := True;
+  pEdit.Visible := exporting;
+  if exporting then
+  begin
+    bAccept.Hint := 'Export';
+  end // if
+  else
+  begin
+    bAccept.Hint := 'Accept';
+  end; // else
+
+  if exporting then
+  begin
+    FExportIds.Clear;
+    row := sgSets.Selected;
+    if (row >= 0) and (row < Length(setDetails)) then
+    begin
+      FExportIds.Include(setDetails[row].Id);
+    end; // if
+    ApplyExportChecksToGrid;
+  end // if
+  else
+  begin
+    FExportIds.Clear;
+  end; // else
+
+  UpdateSetButtons;
+  UpdateItemButtons;
+  UpdateListStatus;
+  LayoutColumns;
+end; // SetExporting
+
+//***************************************************************************
+//
+// OPERATION : Refresh the Select checkboxes from the ticked set ids.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.ApplyExportChecksToGrid;
+var
+  ids: TArray<Int64>;
+  row: Integer;
+
+begin
+  SetLength(ids, Length(setDetails));
+  for row := 0 to High(setDetails) do
+  begin
+    ids[row] := setDetails[row].Id;
+  end; // for
+  ApplyExportChecks(sgSets, 0, ids, FExportIds);
+end; // ApplyExportChecksToGrid
+
+//***************************************************************************
+//
+// OPERATION : Tick every set currently shown in the left-hand grid,
+//             including rows that are scrolled off-screen. Hidden
+//             catalogue rows that are not in the current list are left
+//             unchanged.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.TickShownExportRows;
+var
+  row: Integer;
+
+begin
+  if (not exportingRecord) or (FExportIds = nil) then
+  begin
+    Exit;
+  end; // if
+
+  for row := 0 to High(setDetails) do
+  begin
+    FExportIds.Include(setDetails[row].Id);
+  end; // for
+
+  ApplyExportChecksToGrid;
+  UpdateListStatus;
+end; // TickShownExportRows
+
+//***************************************************************************
+//
+// OPERATION : Return the name of the first ticked set, for the default
+//             package file name.
+//
+// I/P       : None
+//
+// O/P       : string - Set name, or blank when nothing is ticked.
+//
+//***************************************************************************
+function TfManageSets.CurrentExportTitle: string;
+var
+  row: Integer;
+  ids: TArray<Int64>;
+
+begin
+  Result := '';
+  ids := FExportIds.ToArray;
+  if Length(ids) = 0 then
+  begin
+    Exit;
+  end; // if
+
+  for row := 0 to High(setDetails) do
+  begin
+    if setDetails[row].Id = ids[0] then
+    begin
+      Result := sgSets.Cells[1, row];
+      Exit;
+    end; // if
+  end; // for
+end; // CurrentExportTitle
+
+//***************************************************************************
+//
+// OPERATION : Save the ticked sets to a new .pdl package.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.AcceptExport;
+var
+  fileName: string;
+
+begin
+  if (FExportIds = nil) or (FExportIds.Count = 0) then
+  begin
+    FMX.Dialogs.ShowMessage('Tick at least one set to export.');
+    Exit;
+  end; // if
+
+  if not ChooseNewPdlFile(Self, SuggestedPdlName(CurrentExportTitle),
+    fileName) then
+  begin
+    Exit;
+  end; // if
+
+  try
+    WriteExportPackage(fileName, ekSets, FExportIds.ToArray);
+  except
+    on E: Exception do
+    begin
+      FMX.Dialogs.ShowMessage('The package could not be written.' +
+        sLineBreak + sLineBreak + E.Message);
+      Exit;
+    end; // on
+  end; // try
+
+  FMX.Dialogs.ShowMessage('Exported to ' + fileName);
+  SetExporting(False);
+end; // AcceptExport
 
 //***************************************************************************
 //
@@ -668,6 +881,13 @@ var
   hasSet: Boolean;
 
 begin
+  if exportingRecord then
+  begin
+    bSearch.Enabled := sgSets.RowCount > 0;
+    sbFilter.Enabled := False;
+    Exit;
+  end; // if
+
   hasSet := CurrentSetId <> 0;
   bAdd.Enabled := True;
   bEdit.Enabled := hasSet;
@@ -698,6 +918,16 @@ begin
   hasSet := CurrentSetId <> 0;
   row := sgPDFs.Selected;
   hasItem := (row >= 0) and (row < Length(itemDetails));
+
+  if exportingRecord then
+  begin
+    bAddPDF.Enabled := False;
+    bPreviewPDF.Enabled := hasItem;
+    bRemovePDF.Enabled := False;
+    bMoveUp.Enabled := False;
+    bMoveDown.Enabled := False;
+    Exit;
+  end; // if
 
   bAddPDF.Enabled := hasSet;
   bPreviewPDF.Enabled := hasItem;
@@ -904,7 +1134,8 @@ begin
         end; // if
 
         sgSets.RowCount := row + 1;
-        sgSets.Cells[0, row] := nameField.AsString;
+        sgSets.Cells[0, row] := ExportCheckText(False);
+        sgSets.Cells[1, row] := nameField.AsString;
 
         if setDetails[row].Id = selectId then
         begin
@@ -931,6 +1162,10 @@ begin
   end; // if
 
   ShowSelectedSet;
+  if exportingRecord then
+  begin
+    ApplyExportChecksToGrid;
+  end; // if
   UpdateListStatus;
   LayoutColumns;
 end; // LoadSets
@@ -991,7 +1226,7 @@ begin
   end; // if
 
   setId := setDetails[row].Id;
-  setName := sgSets.Cells[0, row];
+  setName := sgSets.Cells[1, row];
   setNotes := setDetails[row].Notes;
   if not EditSetDetails('Edit set', setName, setNotes) then
   begin
@@ -1017,8 +1252,18 @@ end; // bEditClick
 //***************************************************************************
 procedure TfManageSets.bExportClick(Sender: TObject);
 begin
- //
-end;
+  if exportingRecord then
+  begin
+    Exit;
+  end; // if
+  if sgSets.RowCount <= 0 then
+  begin
+    FMX.Dialogs.ShowMessage('There are no sets to export.');
+    Exit;
+  end; // if
+
+  SetExporting(True);
+end; // bExportClick
 
 //***************************************************************************
 //
@@ -1043,9 +1288,9 @@ begin
   end; // if
 
   setId := setDetails[row].Id;
-  setName := sgSets.Cells[0, row];
+  setName := sgSets.Cells[1, row];
   if TDialogServiceSync.MessageDialog(
-       Format('Delete set "%s"?%sIts PDF list will be removed.',
+       Format('Delete set "%s"?%sIts score list will be removed.',
          [setName, sLineBreak]),
        TMsgDlgType.mtConfirmation,
        [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo],
@@ -1073,6 +1318,12 @@ end; // bDeleteClick
 //***************************************************************************
 procedure TfManageSets.bAcceptClick(Sender: TObject);
 begin
+  if exportingRecord then
+  begin
+    AcceptExport;
+    Exit;
+  end; // if
+
   // Reserved for item-notes accept when Panel4 edit mode is wired.
 end; // bAcceptClick
 
@@ -1087,6 +1338,12 @@ end; // bAcceptClick
 //***************************************************************************
 procedure TfManageSets.bCancelClick(Sender: TObject);
 begin
+  if exportingRecord then
+  begin
+    SetExporting(False);
+    Exit;
+  end; // if
+
   // Reserved for item-notes cancel when Panel4 edit mode is wired.
 end; // bCancelClick
 
@@ -1109,7 +1366,7 @@ begin
 
   if Length(itemDetails) = 0 then
   begin
-    FMX.Dialogs.ShowMessage('Add at least one PDF to this set before viewing.');
+    FMX.Dialogs.ShowMessage('Add at least one score to this set before viewing.');
     Exit;
   end; // if
 
@@ -1168,7 +1425,7 @@ begin
       var
         row: Integer;
       begin
-        row := NameSearchFindRow(sgSets, AText, startRow);
+        row := NameSearchFindRow(sgSets, AText, startRow, 1);
         if row >= 0 then
         begin
           sgSets.Selected := row;
@@ -1216,7 +1473,7 @@ begin
   row := sgSets.Selected;
   if (row >= 0) and (row < sgSets.RowCount) then
   begin
-    setName := Trim(sgSets.Cells[0, row]);
+    setName := Trim(sgSets.Cells[1, row]);
   end; // if
 
   dlg := TfSelectPDF.Create(Self);
@@ -1338,7 +1595,7 @@ begin
   title := Trim(sgPDFs.Cells[0, row]);
   if title = '' then
   begin
-    title := 'this PDF';
+    title := 'this score';
   end; // if
 
   if TDialogServiceSync.MessageDialog(
@@ -1489,6 +1746,14 @@ end; // sgPDFsSelChanged
 //***************************************************************************
 procedure TfManageSets.sgSetsCellClick(const Column: TColumn; const Row: Integer);
 begin
+  if exportingRecord and (Column = ccSelect) and
+     (Row >= 0) and (Row < Length(setDetails)) then
+  begin
+    FExportIds.Toggle(setDetails[Row].Id);
+    sgSets.Cells[0, Row] :=
+      ExportCheckText(FExportIds.Contains(setDetails[Row].Id));
+    UpdateListStatus;
+  end; // if
   ShowSelectedSet;
 end; // sgSetsCellClick
 
@@ -1504,6 +1769,10 @@ end; // sgSetsCellClick
 procedure TfManageSets.sgSetsCellDblClick(const Column: TColumn;
   const Row: Integer);
 begin
+  if exportingRecord then
+  begin
+    Exit;
+  end; // if
   if (Row >= 0) and (Row < Length(setDetails)) then
   begin
     bViewClick(bView);
@@ -1543,7 +1812,8 @@ end; // sgSetsHeaderClick
 
 //***************************************************************************
 //
-// OPERATION : Wire Escape to cancel the modal dialog without accepting.
+// OPERATION : Wire Escape to cancel the modal dialog without accepting,
+//             and handle Ctrl-A on the form.
 //
 // I/P       : None
 //
@@ -1561,6 +1831,8 @@ begin
   act.ActionList := actions;
   act.ShortCut := vkEscape;
   act.OnExecute := EscapeCancelExecute;
+
+  OnKeyDown := FormKeyDown;
 end; // SetupEscapeToCancel
 
 //***************************************************************************
@@ -1574,15 +1846,63 @@ end; // SetupEscapeToCancel
 //***************************************************************************
 procedure TfManageSets.EscapeCancelExecute(Sender: TObject);
 begin
+  if exportingRecord then
+  begin
+    SetExporting(False);
+    Exit;
+  end; // if
+
   FSelectedSetId := 0;
   ModalResult := mrCancel;
 end; // EscapeCancelExecute
+
+//***************************************************************************
+//
+// OPERATION : In export mode, tick every set currently shown in the
+//             left-hand grid when Ctrl-A is pressed. Text fields keep
+//             the usual select-all behaviour.
+//
+// I/P       : Sender : TObject - The form.
+//
+//             Key / KeyChar / Shift - Keystroke details.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.FormKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+var
+  focusedObj: TObject;
+
+begin
+  if exportingRecord and (Key = vkA) and (ssCtrl in Shift) and
+     (not (ssAlt in Shift)) then
+  begin
+    focusedObj := nil;
+    if Focused <> nil then
+    begin
+      focusedObj := Focused.GetObject;
+    end; // if
+
+    if (not (focusedObj is TCustomEdit)) and
+       (not (focusedObj is TCustomMemo)) then
+    begin
+      TickShownExportRows;
+      Key := 0;
+      KeyChar := #0;
+    end; // if
+  end; // if
+end; // FormKeyDown
+
 procedure TfManageSets.FormCreate(Sender: TObject);
 begin
   SetupEscapeToCancel;
   sortFwd := progConfig.ReadBool('ManageSets', 'SortAscending', True);
   savedSetId := 0;
   FSelectedSetId := 0;
+  exportingRecord := False;
+  FExportIds := TExportIdList.Create;
+  ccSelect.Visible := False;
   FApplyingSplitter := False;
   FSplitterReady := False;
   memSetNotes.ReadOnly := True;
@@ -1622,6 +1942,7 @@ end; // FormCreate
 //***************************************************************************
 procedure TfManageSets.FormDestroy(Sender: TObject);
 begin
+  FreeAndNil(FExportIds);
   SaveSplitterSettings;
 end; // FormDestroy
 

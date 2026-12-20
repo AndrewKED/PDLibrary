@@ -3,7 +3,7 @@ object fPDFAudioLinking: TfPDFAudioLinking
   Top = 0
   BorderIcons = [biSystemMenu]
   BorderStyle = Single
-  Caption = 'PDF audio links'
+  Caption = 'Score audio links'
   ClientHeight = 533
   ClientWidth = 1054
   Position = ScreenCenter

@@ -217,13 +217,13 @@ begin
   begin
     sbFilter.Text := CHAR_FA_FILTERED;
     sbFilter.IsPressed := True;
-    sbFilter.Hint := 'Clear PDF list filter';
+    sbFilter.Hint := 'Clear score list filter';
   end // if
   else
   begin
     sbFilter.Text := CHAR_FA_UNFILTERED;
     sbFilter.IsPressed := False;
-    sbFilter.Hint := 'Filter PDF list';
+    sbFilter.Hint := 'Filter score list';
   end; // else
 end; // UpdateFilterButton
 
@@ -250,7 +250,7 @@ begin
   end // if
   else
   begin
-    lblListStatus.Text := Format('%d PDFs', [FTotalCount]);
+    lblListStatus.Text := Format('%d scores', [FTotalCount]);
   end; // else
 end; // UpdateListStatus
 
@@ -623,7 +623,7 @@ begin
   FSelectedScoreId := 0;
   FSelectedFilePath := '';
   AScoreId := 0;
-  Caption := NestedFormCaption('Select PDF file', ASetName);
+  Caption := NestedFormCaption('Select score', ASetName);
   ApplyNestedFormLayout(Self, 1);
   Result := ShowModal = mrOk;
   if Result then

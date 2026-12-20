@@ -33,13 +33,13 @@ For each right-side toolbar (e.g. the annotation toolbar, `tbAnnotations`):
 
 Export and import of:
 
-- PDFs
+- Scores
 - Audio
 - Sets
 - Annotations
 - Full backup and restore of the whole library
 
-Export buttons go on Manage PDFs, Manage Audio and Manage Sets, each opening an export preparation form that can create a new package or add to an existing one. Import (which first shows the package contents), Backup and Restore go on the main screen left menu. Packages use the `.pdl` extension and carry database-agnostic JSON metadata. A full backup is the database plus the files.
+Export buttons go on Manage Scores, Manage Audio and Manage Sets, each opening an export preparation form that can create a new package or add to an existing one. Import (which first shows the package contents), Backup and Restore go on the main screen left menu. Packages use the `.pdl` extension and carry database-agnostic JSON metadata. A full backup is the database plus the files.
 
 Plan (package format, export options, package viewer, conflict handling, backup and restore, phases): [Import-Export.md](Import-Export.md).
 
@@ -47,12 +47,12 @@ Plan (package format, export options, package viewer, conflict handling, backup 
 
 Allow multiple rows to be selected on forms such as:
 
-- Adding PDFs to a set (`SelectPDFs.Form`)
-- Linking audio to a PDF (`SelectAudio.Form`)
+- Adding scores to a set (`SelectPDFs.Form`)
+- Linking audio to a score (`SelectAudio.Form`)
 
 ## 5. Finish unfinished button click events
 
-See [Placeholder-Buttons.md](Placeholder-Buttons.md) for the current list of stub and unwired buttons. At the time of writing these are the Manage PDFs and Manage Audio deletes, the Manage Sets filter and in-form Accept/Cancel, and Play Audio repeat.
+See [Placeholder-Buttons.md](Placeholder-Buttons.md) for the current list of stub and unwired buttons. At the time of writing these are the Manage Scores and Manage Audio deletes, the Manage Sets filter and in-form Accept/Cancel, and Play Audio repeat.
 
 ## 6. Database migration system
 

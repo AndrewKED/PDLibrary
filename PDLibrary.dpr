@@ -51,7 +51,9 @@ uses
   Audio.Transport in 'source\Audio.Transport.pas',
   Metronome.Transport in 'source\Metronome.Transport.pas',
   Migrations in 'source\Migrations.pas',
-  DBMigration_Ops in '..\..\DUnits12\DBMigration_Ops.pas';
+  DBMigration_Ops in '..\..\DUnits12\DBMigration_Ops.pas',
+  Export.Select in 'source\Export.Select.pas',
+  Export.Package in 'source\Export.Package.pas';
 
 {$R *.res}
 var
