@@ -1,0 +1,156 @@
+object fImport: TfImport
+  Left = 0
+  Top = 0
+  Caption = 'Import package'
+  ClientHeight = 660
+  ClientWidth = 640
+  Position = OwnerFormCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  OnCreate = FormCreate
+  OnDestroy = FormDestroy
+  DesignerMasterStyle = 0
+  object gbPackageContents: TGroupBox
+    Align = Client
+    Margins.Left = 10.000000000000000000
+    Margins.Top = 10.000000000000000000
+    Margins.Right = 10.000000000000000000
+    Size.Width = 620.000000000000000000
+    Size.Height = 410.000000000000000000
+    Size.PlatformDefault = False
+    Text = ' Package contents '
+    TabOrder = 2
+    object memContents: TMemo
+      Touch.InteractiveGestures = [Pan, LongTap, DoubleTap]
+      DataDetectorTypes = []
+      ReadOnly = True
+      Align = Client
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 25.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Size.Width = 600.000000000000000000
+      Size.Height = 375.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+      Viewport.Width = 596.000000000000000000
+      Viewport.Height = 371.000000000000000000
+    end
+  end
+  object gbImportOptions: TGroupBox
+    Align = Bottom
+    Margins.Left = 10.000000000000000000
+    Margins.Top = 10.000000000000000000
+    Margins.Right = 10.000000000000000000
+    Position.X = 10.000000000000000000
+    Position.Y = 430.000000000000000000
+    Size.Width = 620.000000000000000000
+    Size.Height = 130.000000000000000000
+    Size.PlatformDefault = False
+    Text = ' Import options '
+    TabOrder = 1
+    object lDetails: TLabel
+      Position.X = 15.000000000000000000
+      Position.Y = 30.000000000000000000
+      Size.Width = 200.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'If an item exists but details differ'
+      TabOrder = 0
+    end
+    object cbDetails: TComboBox
+      Position.X = 230.000000000000000000
+      Position.Y = 27.000000000000000000
+      Size.Width = 370.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 1
+    end
+    object lAnnotations: TLabel
+      Position.X = 15.000000000000000000
+      Position.Y = 62.000000000000000000
+      Size.Width = 200.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'If annotations differ on a score'
+      TabOrder = 2
+    end
+    object cbAnnotations: TComboBox
+      Position.X = 230.000000000000000000
+      Position.Y = 59.000000000000000000
+      Size.Width = 370.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 3
+    end
+    object cbPageTurns: TCheckBox
+      Position.X = 15.000000000000000000
+      Position.Y = 94.000000000000000000
+      Size.Width = 585.000000000000000000
+      Size.Height = 19.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 4
+      Text = 'Replace my page-turn schedules with the incoming ones'
+    end
+  end
+  object layMain: TLayout
+    Align = Bottom
+    Margins.Left = 10.000000000000000000
+    Margins.Top = 10.000000000000000000
+    Margins.Right = 10.000000000000000000
+    Margins.Bottom = 10.000000000000000000
+    Position.X = 10.000000000000000000
+    Position.Y = 590.000000000000000000
+    Size.Width = 620.000000000000000000
+    Size.Height = 60.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 0
+    object pButtons: TLayout
+      Align = Right
+      Position.X = 480.000000000000000000
+      Size.Width = 140.000000000000000000
+      Size.Height = 60.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+      object bAccept: TButton
+        Align = Left
+        Default = True
+        StyledSettings = [Style, FontColor]
+        Hint = 'Import'
+        Margins.Left = 8.000000000000000000
+        Position.X = 8.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 0
+        Text = #61452
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 28.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bAcceptClick
+      end
+      object bCancel: TButton
+        Align = Left
+        Cancel = True
+        StyledSettings = [Style, FontColor]
+        Hint = 'Cancel'
+        ModalResult = 2
+        Margins.Left = 8.000000000000000000
+        Position.X = 76.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 1
+        Text = #61453
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 28.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+      end
+    end
+  end
+end

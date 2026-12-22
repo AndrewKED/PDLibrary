@@ -1,5 +1,5 @@
 {*******************************************************************************
-  Unit: Pdf.PageTurn.Touch
+  Unit: Score.PageTurn.Touch
 
   Touch and mouse page turning for the FMX PDF viewer.
 
@@ -18,7 +18,7 @@
   Optional OnTurnForward / OnTurnBack let the host apply set-aware navigation
   instead of calling NextPage / PreviousPage on the viewer alone.
 *******************************************************************************}
-unit Pdf.PageTurn.Touch;
+unit Score.PageTurn.Touch;
 
 interface
 
@@ -31,7 +31,7 @@ uses
   DX.Pdf.Viewer.FMX;
 
 type
-  TPdfPageTurnTouch = class
+  TScorePageTurnTouch = class
   private
     FViewer: TPdfViewer;
     FOldMouseDown: TMouseEvent;
@@ -81,7 +81,7 @@ const
 // O/P       : None
 //
 //***************************************************************************
-constructor TPdfPageTurnTouch.Create(AViewer: TPdfViewer);
+constructor TScorePageTurnTouch.Create(AViewer: TPdfViewer);
 begin
   inherited Create;
   FEnabled := True;
@@ -104,7 +104,7 @@ end; // Create
 // O/P       : None
 //
 //***************************************************************************
-destructor TPdfPageTurnTouch.Destroy;
+destructor TScorePageTurnTouch.Destroy;
 begin
   CancelTurn;
   if FViewer <> nil then
@@ -129,7 +129,7 @@ end; // Destroy
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.DoTurnForward;
+procedure TScorePageTurnTouch.DoTurnForward;
 begin
   if Assigned(FOnTurnForward) then
   begin
@@ -150,7 +150,7 @@ end; // DoTurnForward
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.DoTurnBack;
+procedure TScorePageTurnTouch.DoTurnBack;
 begin
   if Assigned(FOnTurnBack) then
   begin
@@ -172,7 +172,7 @@ end; // DoTurnBack
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.BeginTurn(const APos: TPointF);
+procedure TScorePageTurnTouch.BeginTurn(const APos: TPointF);
 begin
   FTracking := True;
   FStart := APos;
@@ -194,7 +194,7 @@ end; // BeginTurn
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.CaptureViewer;
+procedure TScorePageTurnTouch.CaptureViewer;
 begin
   if (FViewer <> nil) and (FViewer.Root <> nil) then
   begin
@@ -211,7 +211,7 @@ end; // CaptureViewer
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.ReleaseViewer;
+procedure TScorePageTurnTouch.ReleaseViewer;
 begin
   if (FViewer <> nil) and (FViewer.Root <> nil) and
      (FViewer.Root.Captured <> nil) and
@@ -230,7 +230,7 @@ end; // ReleaseViewer
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.CancelTurn;
+procedure TScorePageTurnTouch.CancelTurn;
 begin
   FTracking := False;
   ReleaseViewer;
@@ -248,7 +248,7 @@ end; // CancelTurn
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.FinishTurn(const APos: TPointF);
+procedure TScorePageTurnTouch.FinishTurn(const APos: TPointF);
 var
   dx: Single;
   dy: Single;
@@ -291,7 +291,7 @@ end; // FinishTurn
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.SetEnabled(const AValue: Boolean);
+procedure TScorePageTurnTouch.SetEnabled(const AValue: Boolean);
 begin
   if FEnabled = AValue then
   begin
@@ -320,7 +320,7 @@ end; // SetEnabled
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.ViewerMouseDown(Sender: TObject; Button: TMouseButton;
+procedure TScorePageTurnTouch.ViewerMouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Single);
 begin
   if Assigned(FOldMouseDown) then
@@ -359,7 +359,7 @@ end; // ViewerMouseDown
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfPageTurnTouch.ViewerMouseUp(Sender: TObject; Button: TMouseButton;
+procedure TScorePageTurnTouch.ViewerMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Single);
 var
   turnPos: TPointF;
@@ -384,4 +384,4 @@ begin
   end; // if
 end; // ViewerMouseUp
 
-end. // Pdf.PageTurn.Touch
+end. // Score.PageTurn.Touch

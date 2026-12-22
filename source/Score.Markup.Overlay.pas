@@ -1,11 +1,11 @@
 {*******************************************************************************
-  Unit: Pdf.Markup.Overlay
+  Unit: Score.Markup.Overlay
 
   Transparent FMX overlay that paints score markup strokes above TPdfViewer.
   Coordinates are normalized page space (0..1). When CaptureEnabled is True,
   the overlay accepts pen and eraser input.
 *******************************************************************************}
-unit Pdf.Markup.Overlay;
+unit Score.Markup.Overlay;
 
 interface
 
@@ -21,19 +21,19 @@ uses
   Score.Annotations;
 
 type
-  TPdfMarkupTool = (pmtNone, pmtPen, pmtErase, pmtText, pmtMove, pmtShape);
+  TScoreMarkupTool = (pmtNone, pmtPen, pmtErase, pmtText, pmtMove, pmtShape);
 
-  TPdfMarkupTextPlaceEvent = procedure(Sender: TObject;
+  TScoreMarkupTextPlaceEvent = procedure(Sender: TObject;
     const APagePt: TAnnotationPoint; APageHeightPx: Single) of object;
 
   TMarkupSelectionKind = (mskNone, mskStroke, mskText, mskShape);
 
-  TPdfMarkupOverlay = class(TControl)
+  TScoreMarkupOverlay = class(TControl)
   private
     FViewer: TPdfViewer;
     FAnnotations: TScoreAnnotations;
     FPageIndex: Integer;
-    FTool: TPdfMarkupTool;
+    FTool: TScoreMarkupTool;
     FCaptureEnabled: Boolean;
     FDrawing: Boolean;
     FCurrentStroke: TAnnotationStroke;
@@ -42,7 +42,7 @@ type
     FLastPoint: TAnnotationPoint;
     FMinPointDist: Single;
     FEraseHitRadius: Single;
-    FOnTextPlace: TPdfMarkupTextPlaceEvent;
+    FOnTextPlace: TScoreMarkupTextPlaceEvent;
     FSelKind: TMarkupSelectionKind;
     FSelId: string;
     FMoving: Boolean;
@@ -55,7 +55,7 @@ type
     procedure SetViewer(const AValue: TPdfViewer);
     procedure SetAnnotations(const AValue: TScoreAnnotations);
     procedure SetPageIndex(const AValue: Integer);
-    procedure SetTool(const AValue: TPdfMarkupTool);
+    procedure SetTool(const AValue: TScoreMarkupTool);
     procedure SetCaptureEnabled(const AValue: Boolean);
     procedure BeginPenStroke(const APagePt: TAnnotationPoint);
     procedure ContinuePenStroke(const APagePt: TAnnotationPoint);
@@ -107,11 +107,11 @@ type
     property Viewer: TPdfViewer read FViewer write SetViewer;
     property Annotations: TScoreAnnotations read FAnnotations write SetAnnotations;
     property PageIndex: Integer read FPageIndex write SetPageIndex;
-    property Tool: TPdfMarkupTool read FTool write SetTool;
+    property Tool: TScoreMarkupTool read FTool write SetTool;
     property CaptureEnabled: Boolean read FCaptureEnabled write SetCaptureEnabled;
     property PenColor: TAlphaColor read FPenColor write FPenColor;
     property PenWidth: Single read FPenWidth write FPenWidth;
-    property OnTextPlace: TPdfMarkupTextPlaceEvent read FOnTextPlace write FOnTextPlace;
+    property OnTextPlace: TScoreMarkupTextPlaceEvent read FOnTextPlace write FOnTextPlace;
   end;
 
 implementation
@@ -137,7 +137,7 @@ const
 // O/P       : None
 //
 //***************************************************************************
-constructor TPdfMarkupOverlay.Create(AOwner: TComponent);
+constructor TScoreMarkupOverlay.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FPageIndex := -1;
@@ -171,7 +171,7 @@ end; // Create
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.SetViewer(const AValue: TPdfViewer);
+procedure TScoreMarkupOverlay.SetViewer(const AValue: TPdfViewer);
 begin
   if FViewer = AValue then
   begin
@@ -191,7 +191,7 @@ end; // SetViewer
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.SetAnnotations(const AValue: TScoreAnnotations);
+procedure TScoreMarkupOverlay.SetAnnotations(const AValue: TScoreAnnotations);
 begin
   if FAnnotations = AValue then
   begin
@@ -211,7 +211,7 @@ end; // SetAnnotations
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.SetPageIndex(const AValue: Integer);
+procedure TScoreMarkupOverlay.SetPageIndex(const AValue: Integer);
 begin
   if FPageIndex = AValue then
   begin
@@ -234,12 +234,12 @@ end; // SetPageIndex
 //
 // OPERATION : Select the active markup tool (pen, eraser, or none).
 //
-// I/P       : AValue : TPdfMarkupTool - Tool mode.
+// I/P       : AValue : TScoreMarkupTool - Tool mode.
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.SetTool(const AValue: TPdfMarkupTool);
+procedure TScoreMarkupOverlay.SetTool(const AValue: TScoreMarkupTool);
 begin
   if FTool = AValue then
   begin
@@ -270,7 +270,7 @@ end; // SetTool
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.SetCaptureEnabled(const AValue: Boolean);
+procedure TScoreMarkupOverlay.SetCaptureEnabled(const AValue: Boolean);
 begin
   if FCaptureEnabled = AValue then
   begin
@@ -302,7 +302,7 @@ end; // SetCaptureEnabled
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.Refresh;
+procedure TScoreMarkupOverlay.Refresh;
 begin
   if not (csDestroying in ComponentState) then
   begin
@@ -319,7 +319,7 @@ end; // Refresh
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.Resize;
+procedure TScoreMarkupOverlay.Resize;
 begin
   inherited;
   Refresh;
@@ -334,7 +334,7 @@ end; // Resize
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.CapturePointer;
+procedure TScoreMarkupOverlay.CapturePointer;
 begin
   if (Root <> nil) then
   begin
@@ -351,7 +351,7 @@ end; // CapturePointer
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.ReleasePointer;
+procedure TScoreMarkupOverlay.ReleasePointer;
 begin
   if (Root <> nil) and (Root.Captured <> nil) and
      (Root.Captured.GetObject = Self) then
@@ -372,7 +372,7 @@ end; // ReleasePointer
 //             Boolean - True when a page is loaded and the rect is valid.
 //
 //***************************************************************************
-function TPdfMarkupOverlay.GetPageDisplayRect(out ARect: TRectF): Boolean;
+function TScoreMarkupOverlay.GetPageDisplayRect(out ARect: TRectF): Boolean;
 var
   page: TPdfPage;
   pageW: Double;
@@ -459,7 +459,7 @@ end; // GetPageDisplayRect
 // O/P       : TPointF - Point in overlay client space.
 //
 //***************************************************************************
-function TPdfMarkupOverlay.PageToScreen(const APagePt: TAnnotationPoint;
+function TScoreMarkupOverlay.PageToScreen(const APagePt: TAnnotationPoint;
   const APageRect: TRectF): TPointF;
 begin
   Result := PageToScreen(APagePt.X, APagePt.Y, APageRect);
@@ -476,7 +476,7 @@ end; // PageToScreen
 // O/P       : TPointF - Point in overlay client space.
 //
 //***************************************************************************
-function TPdfMarkupOverlay.PageToScreen(const AX, AY: Single;
+function TScoreMarkupOverlay.PageToScreen(const AX, AY: Single;
   const APageRect: TRectF): TPointF;
 begin
   Result := TPointF.Create(
@@ -495,7 +495,7 @@ end; // PageToScreen
 // O/P       : TAnnotationPoint - Normalized (0..1) page point.
 //
 //***************************************************************************
-function TPdfMarkupOverlay.ScreenToPage(const AScreenPt: TPointF;
+function TScoreMarkupOverlay.ScreenToPage(const AScreenPt: TPointF;
   const APageRect: TRectF): TAnnotationPoint;
 begin
   if APageRect.Width <= 0 then
@@ -526,7 +526,7 @@ end; // ScreenToPage
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.BeginPenStroke(const APagePt: TAnnotationPoint);
+procedure TScoreMarkupOverlay.BeginPenStroke(const APagePt: TAnnotationPoint);
 var
   page: TAnnotationPage;
 
@@ -558,7 +558,7 @@ end; // BeginPenStroke
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.ContinuePenStroke(const APagePt: TAnnotationPoint);
+procedure TScoreMarkupOverlay.ContinuePenStroke(const APagePt: TAnnotationPoint);
 begin
   if (not FDrawing) or (FCurrentStroke = nil) then
   begin
@@ -585,7 +585,7 @@ end; // ContinuePenStroke
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.EndPenStroke;
+procedure TScoreMarkupOverlay.EndPenStroke;
 var
   page: TAnnotationPage;
 
@@ -632,7 +632,7 @@ end; // EndPenStroke
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.EraseAt(const APagePt: TAnnotationPoint);
+procedure TScoreMarkupOverlay.EraseAt(const APagePt: TAnnotationPoint);
 var
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
@@ -689,7 +689,7 @@ end; // EraseAt
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.ClearSelection;
+procedure TScoreMarkupOverlay.ClearSelection;
 begin
   if (FSelKind = mskNone) and (FSelId = '') then
   begin
@@ -712,7 +712,7 @@ end; // ClearSelection
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.CancelMoveDrag;
+procedure TScoreMarkupOverlay.CancelMoveDrag;
 begin
   if not FMoving then
   begin
@@ -737,7 +737,7 @@ end; // CancelMoveDrag
 //             Boolean - True when a live selected object exists.
 //
 //***************************************************************************
-function TPdfMarkupOverlay.ResolveSelection(out AStroke: TAnnotationStroke;
+function TScoreMarkupOverlay.ResolveSelection(out AStroke: TAnnotationStroke;
   out AText: TAnnotationText; out AShape: TAnnotationShape): Boolean;
 begin
   AStroke := nil;
@@ -789,7 +789,7 @@ end; // ResolveSelection
 // O/P       : TRectF - Screen-space bounds.
 //
 //***************************************************************************
-function TPdfMarkupOverlay.PageBoundsToScreen(const APageBounds,
+function TScoreMarkupOverlay.PageBoundsToScreen(const APageBounds,
   APageRect: TRectF): TRectF;
 var
   tl: TPointF;
@@ -810,7 +810,7 @@ end; // PageBoundsToScreen
 // O/P       : TRectF - Possibly expanded grab rectangle.
 //
 //***************************************************************************
-function TPdfMarkupOverlay.ExpandGrabRect(const AScreenBounds: TRectF): TRectF;
+function TScoreMarkupOverlay.ExpandGrabRect(const AScreenBounds: TRectF): TRectF;
 var
   cx: Single;
   cy: Single;
@@ -846,7 +846,7 @@ end; // ExpandGrabRect
 //             Boolean - True when a selection exists.
 //
 //***************************************************************************
-function TPdfMarkupOverlay.SelectionGrabRect(const APageRect: TRectF;
+function TScoreMarkupOverlay.SelectionGrabRect(const APageRect: TRectF;
   out ARect: TRectF): Boolean;
 var
   stroke: TAnnotationStroke;
@@ -891,7 +891,7 @@ end; // SelectionGrabRect
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.ClampDragDelta(const APageBounds: TRectF;
+procedure TScoreMarkupOverlay.ClampDragDelta(const APageBounds: TRectF;
   var ADX, ADY: Single);
 begin
   if APageBounds.Left + ADX < 0 then
@@ -925,7 +925,7 @@ end; // ClampDragDelta
 //             Boolean - True when an object grab rect contains the point.
 //
 //***************************************************************************
-function TPdfMarkupOverlay.HitTestSelect(const AScreenPt: TPointF;
+function TScoreMarkupOverlay.HitTestSelect(const AScreenPt: TPointF;
   const APageRect: TRectF; out AKind: TMarkupSelectionKind;
   out AId: string): Boolean;
 var
@@ -996,7 +996,7 @@ end; // HitTestSelect
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.BeginMoveDrag(const APagePt: TAnnotationPoint);
+procedure TScoreMarkupOverlay.BeginMoveDrag(const APagePt: TAnnotationPoint);
 begin
   FMoving := True;
   FMoveStart := APagePt;
@@ -1017,7 +1017,7 @@ end; // BeginMoveDrag
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.UpdateMoveDrag(const APagePt: TAnnotationPoint;
+procedure TScoreMarkupOverlay.UpdateMoveDrag(const APagePt: TAnnotationPoint;
   const APageRect: TRectF);
 var
   stroke: TAnnotationStroke;
@@ -1062,7 +1062,7 @@ end; // UpdateMoveDrag
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.EndMoveDrag;
+procedure TScoreMarkupOverlay.EndMoveDrag;
 var
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
@@ -1124,7 +1124,7 @@ end; // EndMoveDrag
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.HandleMoveMouseDown(const APagePt: TAnnotationPoint;
+procedure TScoreMarkupOverlay.HandleMoveMouseDown(const APagePt: TAnnotationPoint;
   const AScreenPt: TPointF; const APageRect: TRectF);
 var
   grab: TRectF;
@@ -1164,7 +1164,7 @@ end; // HandleMoveMouseDown
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.BeginShapeRect(const APagePt: TAnnotationPoint);
+procedure TScoreMarkupOverlay.BeginShapeRect(const APagePt: TAnnotationPoint);
 begin
   FShaping := True;
   FShapeStart := APagePt;
@@ -1182,7 +1182,7 @@ end; // BeginShapeRect
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.UpdateShapeRect(const APagePt: TAnnotationPoint);
+procedure TScoreMarkupOverlay.UpdateShapeRect(const APagePt: TAnnotationPoint);
 begin
   if not FShaping then
   begin
@@ -1202,7 +1202,7 @@ end; // UpdateShapeRect
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.CancelShapeRect;
+procedure TScoreMarkupOverlay.CancelShapeRect;
 begin
   if not FShaping then
   begin
@@ -1223,7 +1223,7 @@ end; // CancelShapeRect
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.EndShapeRect;
+procedure TScoreMarkupOverlay.EndShapeRect;
 var
   shapeItem: TAnnotationShape;
   bounds: TRectF;
@@ -1267,7 +1267,7 @@ end; // EndShapeRect
 
 
 //***************************************************************************
-procedure TPdfMarkupOverlay.MouseDown(Button: TMouseButton; Shift: TShiftState;
+procedure TScoreMarkupOverlay.MouseDown(Button: TMouseButton; Shift: TShiftState;
   X, Y: Single);
 var
   pageRect: TRectF;
@@ -1333,7 +1333,7 @@ end; // MouseDown
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.MouseMove(Shift: TShiftState; X, Y: Single);
+procedure TScoreMarkupOverlay.MouseMove(Shift: TShiftState; X, Y: Single);
 var
   pageRect: TRectF;
   pagePt: TAnnotationPoint;
@@ -1382,7 +1382,7 @@ end; // MouseMove
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.MouseUp(Button: TMouseButton; Shift: TShiftState;
+procedure TScoreMarkupOverlay.MouseUp(Button: TMouseButton; Shift: TShiftState;
   X, Y: Single);
 begin
   inherited;
@@ -1417,7 +1417,7 @@ end; // MouseUp
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.KeyDown(var Key: Word; var KeyChar: System.WideChar;
+procedure TScoreMarkupOverlay.KeyDown(var Key: Word; var KeyChar: System.WideChar;
   Shift: TShiftState);
 begin
   inherited;
@@ -1453,7 +1453,7 @@ end; // KeyDown
 // O/P       : None
 //
 //***************************************************************************
-procedure TPdfMarkupOverlay.Paint;
+procedure TScoreMarkupOverlay.Paint;
 var
   pageRect: TRectF;
   page: TAnnotationPage;
@@ -1654,4 +1654,4 @@ begin
   end; // if
 end; // Paint
 
-end. // Pdf.Markup.Overlay
+end. // Score.Markup.Overlay

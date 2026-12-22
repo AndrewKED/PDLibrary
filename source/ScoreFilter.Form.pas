@@ -1,4 +1,4 @@
-unit PDFFilter.Form;
+unit ScoreFilter.Form;
 
 interface
 
@@ -18,7 +18,7 @@ uses
   FMX.Controls.Presentation;
 
 type
-  TPDFFilterCriteria = record
+  TScoreFilterCriteria = record
     Text: string;
     FilterNames: Boolean;
     FilterComposer: Boolean;
@@ -29,10 +29,10 @@ type
     GenreSelected: Boolean;
   end;
 
-  TPDFFilterCriteriaEvent = procedure(Sender: TObject;
-    const ACriteria: TPDFFilterCriteria) of object;
+  TScoreFilterCriteriaEvent = procedure(Sender: TObject;
+    const ACriteria: TScoreFilterCriteria) of object;
 
-  TfPDFFilter = class(TForm)
+  TfScoreFilter = class(TForm)
     gbDetails: TGroupBox;
     eName: TEdit;
     Name: TLabel;
@@ -56,25 +56,25 @@ type
     procedure CriteriaChanged(Sender: TObject);
     procedure timPreviewTimer(Sender: TObject);
   private
-    FOnPreview: TPDFFilterCriteriaEvent;
-    FOnAccepted: TPDFFilterCriteriaEvent;
+    FOnPreview: TScoreFilterCriteriaEvent;
+    FOnAccepted: TScoreFilterCriteriaEvent;
     FOnCancelled: TNotifyEvent;
     FClosing: Boolean;
     procedure PopulateGenres;
     procedure UpdateDoneEnabled;
     procedure QueuePreview;
-    function ReadCriteria: TPDFFilterCriteria;
-    procedure WriteCriteria(const ACriteria: TPDFFilterCriteria);
+    function ReadCriteria: TScoreFilterCriteria;
+    procedure WriteCriteria(const ACriteria: TScoreFilterCriteria);
   public
-    procedure ShowFilter(const ACriteria: TPDFFilterCriteria);
-    function CriteriaAreValid(const ACriteria: TPDFFilterCriteria): Boolean;
-    property OnPreview: TPDFFilterCriteriaEvent read FOnPreview write FOnPreview;
-    property OnAccepted: TPDFFilterCriteriaEvent read FOnAccepted write FOnAccepted;
+    procedure ShowFilter(const ACriteria: TScoreFilterCriteria);
+    function CriteriaAreValid(const ACriteria: TScoreFilterCriteria): Boolean;
+    property OnPreview: TScoreFilterCriteriaEvent read FOnPreview write FOnPreview;
+    property OnAccepted: TScoreFilterCriteriaEvent read FOnAccepted write FOnAccepted;
     property OnCancelled: TNotifyEvent read FOnCancelled write FOnCancelled;
   end;
 
 var
-  fPDFFilter: TfPDFFilter;
+  fScoreFilter: TfScoreFilter;
 
 implementation
 
@@ -85,14 +85,14 @@ uses
 
 //***************************************************************************
 //
-// OPERATION : True when the criteria would restrict the PDF list.
+// OPERATION : True when the criteria would restrict the score list.
 //
-// I/P       : ACriteria : TPDFFilterCriteria - Candidate filter values.
+// I/P       : ACriteria : TScoreFilterCriteria - Candidate filter values.
 //
 // O/P       : Boolean - True when Done may accept the filter.
 //
 //***************************************************************************
-function TfPDFFilter.CriteriaAreValid(const ACriteria: TPDFFilterCriteria): Boolean;
+function TfScoreFilter.CriteriaAreValid(const ACriteria: TScoreFilterCriteria): Boolean;
 var
   hasText: Boolean;
 
@@ -106,7 +106,7 @@ begin
     ACriteria.GenreSelected;
 end; // CriteriaAreValid
 
-function TfPDFFilter.ReadCriteria: TPDFFilterCriteria;
+function TfScoreFilter.ReadCriteria: TScoreFilterCriteria;
 begin
   Result.Text := Trim(eName.Text);
   Result.FilterNames := cbFilterNames.IsChecked;
@@ -125,7 +125,7 @@ begin
   end; // else
 end; // ReadCriteria
 
-procedure TfPDFFilter.WriteCriteria(const ACriteria: TPDFFilterCriteria);
+procedure TfScoreFilter.WriteCriteria(const ACriteria: TScoreFilterCriteria);
 var
   i: Integer;
 
@@ -151,7 +151,7 @@ begin
   UpdateDoneEnabled;
 end; // WriteCriteria
 
-procedure TfPDFFilter.PopulateGenres;
+procedure TfScoreFilter.PopulateGenres;
 var
   n: Integer;
 
@@ -165,12 +165,12 @@ begin
   cbGenre.ItemIndex := 0;
 end; // PopulateGenres
 
-procedure TfPDFFilter.UpdateDoneEnabled;
+procedure TfScoreFilter.UpdateDoneEnabled;
 begin
   bDone.Enabled := CriteriaAreValid(ReadCriteria);
 end; // UpdateDoneEnabled
 
-procedure TfPDFFilter.QueuePreview;
+procedure TfScoreFilter.QueuePreview;
 begin
   if FClosing then
   begin
@@ -180,7 +180,7 @@ begin
   timPreview.Enabled := True;
 end; // QueuePreview
 
-procedure TfPDFFilter.FormCreate(Sender: TObject);
+procedure TfScoreFilter.FormCreate(Sender: TObject);
 begin
   FClosing := False;
   timPreview.Interval := 200;
@@ -199,13 +199,13 @@ begin
   UpdateDoneEnabled;
 end; // FormCreate
 
-procedure TfPDFFilter.FormClose(Sender: TObject; var Action: TCloseAction);
+procedure TfScoreFilter.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
   timPreview.Enabled := False;
   Action := TCloseAction.caHide;
 end; // FormClose
 
-procedure TfPDFFilter.ShowFilter(const ACriteria: TPDFFilterCriteria);
+procedure TfScoreFilter.ShowFilter(const ACriteria: TScoreFilterCriteria);
 begin
   FClosing := False;
   if cbGenre.Items.Count = 0 then
@@ -219,13 +219,13 @@ begin
   QueuePreview;
 end; // ShowFilter
 
-procedure TfPDFFilter.CriteriaChanged(Sender: TObject);
+procedure TfScoreFilter.CriteriaChanged(Sender: TObject);
 begin
   UpdateDoneEnabled;
   QueuePreview;
 end; // CriteriaChanged
 
-procedure TfPDFFilter.timPreviewTimer(Sender: TObject);
+procedure TfScoreFilter.timPreviewTimer(Sender: TObject);
 begin
   timPreview.Enabled := False;
   if Assigned(FOnPreview) then
@@ -234,9 +234,9 @@ begin
   end; // if
 end; // timPreviewTimer
 
-procedure TfPDFFilter.bDoneClick(Sender: TObject);
+procedure TfScoreFilter.bDoneClick(Sender: TObject);
 var
-  criteria: TPDFFilterCriteria;
+  criteria: TScoreFilterCriteria;
 
 begin
   criteria := ReadCriteria;
@@ -254,7 +254,7 @@ begin
   Hide;
 end; // bDoneClick
 
-procedure TfPDFFilter.bCancelClick(Sender: TObject);
+procedure TfScoreFilter.bCancelClick(Sender: TObject);
 begin
   FClosing := True;
   timPreview.Enabled := False;

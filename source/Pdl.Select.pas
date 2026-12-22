@@ -1,13 +1,16 @@
-unit Export.Select;
+unit Pdl.Select;
 
 //  Shared helpers for Manage-form export mode: tick lists, checkbox text,
-//  status wording, and the save dialog for a new .pdl package.
+//  status wording, and the save dialog for a new or existing .pdl package.
+//
+//  The unit is named Pdl.Select because Export is a reserved word in
+//  Delphi.
 
 interface
 
 uses
   System.SysUtils, System.Classes, System.Generics.Collections,
-  FMX.Grid;
+  FMX.Controls, FMX.Grid;
 
 type
   TExportIdList = class
@@ -33,15 +36,21 @@ procedure ApplyExportChecks(AGrid: TStringGrid; const ASelectCol: Integer;
   const AIds: TArray<Int64>; ASelection: TExportIdList);
 function ExportStatusText(const ABaseText: string;
   const ASelectedCount: Integer): string;
-function ChooseNewPdlFile(AOwner: TComponent; const ASuggestedName: string;
-  out AFileName: string): Boolean;
+function ChoosePdlFile(AOwner: TComponent; const ASuggestedName: string;
+  out AFileName: string; out AAddToExisting: Boolean): Boolean;
+function ChooseOpenPdlFile(AOwner: TComponent; out AFileName: string): Boolean;
+// Not const: must match TFunc<string, Boolean> for WriteExportPackage.
+function ConfirmPackageReplace(AMessage: string): Boolean;
 function SuggestedPdlName(const ATitle: string): string;
+procedure ArrangeLeftControls(const AControls: array of TControl);
 
 implementation
 
 uses
-  System.IOUtils,
-  FMX.Dialogs;
+  System.IOUtils, System.UITypes,
+  FMX.Dialogs, FMX.DialogService.Sync,
+
+  Configuration;
 
 //***************************************************************************
 //
@@ -312,32 +321,45 @@ end; // SuggestedPdlName
 
 //***************************************************************************
 //
-// OPERATION : Ask for a new .pdl file. An existing file is refused until
-//             adding to a package is implemented.
+// OPERATION : Ask for the .pdl file to export to.
+//
+//             Choosing an existing package asks whether to add the selected
+//             items to it. No leaves the package untouched and cancels.
 //
 // I/P       : AOwner : TComponent - Owner for the save dialog.
 //
 //             ASuggestedName : string - Default file name.
 //
-//             AFileName : string - Chosen full path, when Result is True.
+// O/P       : AFileName : string - Chosen full path, when Result is True.
 //
-// O/P       : Boolean - True when a new file name was chosen.
+//             AAddToExisting : Boolean - True when AFileName already
+//             exists and the user chose to add to it.
+//
+//             Boolean - True when a file was chosen.
 //
 //***************************************************************************
-function ChooseNewPdlFile(AOwner: TComponent; const ASuggestedName: string;
-  out AFileName: string): Boolean;
+function ChoosePdlFile(AOwner: TComponent; const ASuggestedName: string;
+  out AFileName: string; out AAddToExisting: Boolean): Boolean;
 var
   dlg: TSaveDialog;
+  initialDir: string;
+  chosenDir: string;
 
 begin
   Result := False;
   AFileName := '';
+  AAddToExisting := False;
 
   dlg := TSaveDialog.Create(AOwner);
   try
     dlg.Title := 'Export package';
     dlg.DefaultExt := 'pdl';
     dlg.Filter := 'Pipes & Drums Library packages (*.pdl)|*.pdl';
+    initialDir := Trim(progConfig.ReadString('Files', 'Package Dir', ''));
+    if (initialDir <> '') and TDirectory.Exists(initialDir) then
+    begin
+      dlg.InitialDir := initialDir;
+    end; // if
     dlg.FileName := ASuggestedName;
     if not dlg.Execute then
     begin
@@ -352,17 +374,125 @@ begin
 
     if TFile.Exists(AFileName) then
     begin
-      FMX.Dialogs.ShowMessage(
-        'That package already exists. Adding to an existing .pdl file ' +
-        'is not available yet. Choose a new file name.');
-      AFileName := '';
-      Exit;
+      if TDialogServiceSync.MessageDialog(
+           Format('"%s" already exists.%s%sAdd the selected items to it?',
+             [TPath.GetFileName(AFileName), sLineBreak, sLineBreak]),
+           TMsgDlgType.mtConfirmation,
+           [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo],
+           TMsgDlgBtn.mbNo, 0) <> mrYes then
+      begin
+        AFileName := '';
+        Exit;
+      end; // if
+      AAddToExisting := True;
     end; // if
 
+    chosenDir := ExtractFileDir(AFileName);
+    if chosenDir <> '' then
+    begin
+      progConfig.WriteString('Files', 'Package Dir', chosenDir);
+    end; // if
     Result := True;
   finally
     dlg.Free;
   end; // try
-end; // ChooseNewPdlFile
+end; // ChoosePdlFile
 
-end. // Export.Select
+//***************************************************************************
+//
+// OPERATION : Ask for an existing .pdl package file to import.
+//
+//             Shares the remembered [Files] Package Dir folder with
+//             ChoosePdlFile.
+//
+// I/P       : AOwner : TComponent - Owner for the open dialog.
+//
+// O/P       : AFileName : string - Chosen full path, when Result is True.
+//
+//             Boolean - True when an existing file was chosen.
+//
+//***************************************************************************
+function ChooseOpenPdlFile(AOwner: TComponent; out AFileName: string): Boolean;
+var
+  dlg: TOpenDialog;
+  initialDir: string;
+  chosenDir: string;
+
+begin
+  Result := False;
+  AFileName := '';
+
+  dlg := TOpenDialog.Create(AOwner);
+  try
+    dlg.Title := 'Import package';
+    dlg.DefaultExt := 'pdl';
+    dlg.Filter := 'Pipes & Drums Library packages (*.pdl)|*.pdl';
+    dlg.Options := [TOpenOption.ofFileMustExist, TOpenOption.ofPathMustExist];
+    initialDir := Trim(progConfig.ReadString('Files', 'Package Dir', ''));
+    if (initialDir <> '') and TDirectory.Exists(initialDir) then
+    begin
+      dlg.InitialDir := initialDir;
+    end; // if
+    if not dlg.Execute then
+    begin
+      Exit;
+    end; // if
+
+    AFileName := dlg.FileName;
+    chosenDir := ExtractFileDir(AFileName);
+    if chosenDir <> '' then
+    begin
+      progConfig.WriteString('Files', 'Package Dir', chosenDir);
+    end; // if
+    Result := True;
+  finally
+    dlg.Free;
+  end; // try
+end; // ChooseOpenPdlFile
+
+//***************************************************************************
+//
+// OPERATION : Ask whether to replace items that are already in the package.
+//
+// I/P       : AMessage : string - Description of the duplicates.
+//
+// O/P       : Boolean - True for Continue, False for Cancel.
+//
+//***************************************************************************
+function ConfirmPackageReplace(AMessage: string): Boolean;
+begin
+  Result := TDialogServiceSync.MessageDialog(AMessage,
+    TMsgDlgType.mtWarning, [TMsgDlgBtn.mbOK, TMsgDlgBtn.mbCancel],
+    TMsgDlgBtn.mbCancel, 0) = mrOk;
+end; // ConfirmPackageReplace
+
+//***************************************************************************
+//
+// OPERATION : Put left-aligned buttons back in their designed order.
+//
+//             FireMonkey re-inserts a left-aligned control that becomes
+//             visible again according to its stale Position.X, so hiding
+//             and showing buttons for export mode shuffles them. Giving
+//             each control an ascending Position.X restores the order.
+//
+// I/P       : AControls : array of TControl - Controls, left to right.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure ArrangeLeftControls(const AControls: array of TControl);
+var
+  x: Single;
+  i: Integer;
+
+begin
+  x := 0;
+  for i := 0 to High(AControls) do
+  begin
+    AControls[i].Position.X := x;
+    x := x + AControls[i].Margins.Left + AControls[i].Width +
+      AControls[i].Margins.Right;
+  end; // for
+end; // ArrangeLeftControls
+
+end. // Pdl.Select

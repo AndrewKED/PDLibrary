@@ -26,6 +26,7 @@ type
     FPlayer: TMediaPlayer;
     FPosition: TTrackBar;
     FTimeLabel: TLabel;
+    FInformation: TButton;
     FPlayPause: TButton;
     FStop: TButton;
     FFromStart: TButton;
@@ -33,6 +34,7 @@ type
     FTimer: TTimer;
     FFilePath: string;
     FUpdatingUI: Boolean;
+    FOnInformation: TNotifyEvent;
     procedure SetButtons(const AState: TAudioTransportState);
     procedure ResetTransport;
     procedure UpdateProgressUI;
@@ -40,18 +42,23 @@ type
     function HasMedia: Boolean;
     procedure TimerTick(Sender: TObject);
     procedure PositionChange(Sender: TObject);
+    procedure InformationClick(Sender: TObject);
     procedure PlayPauseClick(Sender: TObject);
     procedure StopClick(Sender: TObject);
     procedure FromStartClick(Sender: TObject);
   public
     constructor Create(AOwner: TComponent; APlayer: TMediaPlayer;
-      APosition: TTrackBar; ATimeLabel: TLabel; APlayPause, AStop,
-      AFromStart: TButton; ARepeat: TSpeedButton); reintroduce;
+      APosition: TTrackBar; ATimeLabel: TLabel; AInformation, APlayPause,
+      AStop, AFromStart: TButton; ARepeat: TSpeedButton); reintroduce;
     destructor Destroy; override;
     function LoadFile(const AFilePath: string): Boolean;
     procedure Unload;
     procedure TogglePlayPause;
     function IsPlaying: Boolean;
+    // Raised by the information button; the host knows which audio row is
+    // loaded, so it shows the details.
+    property OnInformation: TNotifyEvent read FOnInformation
+      write FOnInformation;
   end;
 
 implementation
@@ -79,6 +86,9 @@ const
 //
 //             ATimeLabel : TLabel - Elapsed / total time read-out.
 //
+//             AInformation : TButton - Audio details button (raises
+//             OnInformation).
+//
 //             APlayPause, AStop, AFromStart : TButton - Transport buttons.
 //
 //             ARepeat : TSpeedButton - Repeat toggle (StaysPressed).
@@ -87,13 +97,14 @@ const
 //
 //***************************************************************************
 constructor TAudioTransport.Create(AOwner: TComponent; APlayer: TMediaPlayer;
-  APosition: TTrackBar; ATimeLabel: TLabel; APlayPause, AStop,
-  AFromStart: TButton; ARepeat: TSpeedButton);
+  APosition: TTrackBar; ATimeLabel: TLabel; AInformation, APlayPause,
+  AStop, AFromStart: TButton; ARepeat: TSpeedButton);
 begin
   inherited Create(AOwner);
   FPlayer := APlayer;
   FPosition := APosition;
   FTimeLabel := ATimeLabel;
+  FInformation := AInformation;
   FPlayPause := APlayPause;
   FStop := AStop;
   FFromStart := AFromStart;
@@ -106,6 +117,7 @@ begin
   FTimer.Interval := CTimerIntervalMs;
   FTimer.OnTimer := TimerTick;
 
+  FInformation.OnClick := InformationClick;
   FPlayPause.OnClick := PlayPauseClick;
   FStop.OnClick := StopClick;
   FFromStart.OnClick := FromStartClick;
@@ -128,6 +140,7 @@ end; // Create
 destructor TAudioTransport.Destroy;
 begin
   FTimer.Enabled := False;
+  FInformation.OnClick := nil;
   FPlayPause.OnClick := nil;
   FStop.OnClick := nil;
   FFromStart.OnClick := nil;
@@ -472,6 +485,24 @@ procedure TAudioTransport.PlayPauseClick(Sender: TObject);
 begin
   TogglePlayPause;
 end; // PlayPauseClick
+
+//***************************************************************************
+//
+// OPERATION : Information button handler: pass the request to the host,
+//             which shows the details of the loaded audio row.
+//
+// I/P       : Sender : TObject - The information button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TAudioTransport.InformationClick(Sender: TObject);
+begin
+  if Assigned(FOnInformation) then
+  begin
+    FOnInformation(Self);
+  end; // if
+end; // InformationClick
 
 //***************************************************************************
 //

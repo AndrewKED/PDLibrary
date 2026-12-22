@@ -14,7 +14,7 @@ uses
   FMX.StdCtrls, FMX.Edit, FMX.Controls.Presentation,
   FMX.Layouts, System.Rtti, FMX.Grid.Style, FMX.Grid, FMX.ScrollBox,
   FMX.Memo.Types, FMX.Memo, FMX.ListBox,
-  PDFFilter.Form;
+  ScoreFilter.Form;
 
 type
   TfSelectPDF = class(TForm)
@@ -73,23 +73,23 @@ type
       FSelectedFilePath: string;
       FFilterEnabled: Boolean;
       FFilterPreviewing: Boolean;
-      FFilterCriteria: TPDFFilterCriteria;
-      FPreviewCriteria: TPDFFilterCriteria;
+      FFilterCriteria: TScoreFilterCriteria;
+      FPreviewCriteria: TScoreFilterCriteria;
       FTotalCount: Integer;
-      FPrevOnPreview: TPDFFilterCriteriaEvent;
-      FPrevOnAccepted: TPDFFilterCriteriaEvent;
+      FPrevOnPreview: TScoreFilterCriteriaEvent;
+      FPrevOnAccepted: TScoreFilterCriteriaEvent;
       FPrevOnCancelled: TNotifyEvent;
     procedure LoadRecords(const selectId: Int64);
     procedure ShowSelectedRecord;
     procedure UpdateFilterButton;
     procedure UpdateListStatus;
     procedure UpdateAcceptEnabled;
-    function EmptyFilterCriteria: TPDFFilterCriteria;
-    function EffectiveFilterCriteria(out AActive: Boolean): TPDFFilterCriteria;
+    function EmptyFilterCriteria: TScoreFilterCriteria;
+    function EffectiveFilterCriteria(out AActive: Boolean): TScoreFilterCriteria;
     procedure LoadFilterSettings;
     procedure SaveFilterSettings;
-    procedure FilterPreview(Sender: TObject; const ACriteria: TPDFFilterCriteria);
-    procedure FilterAccepted(Sender: TObject; const ACriteria: TPDFFilterCriteria);
+    procedure FilterPreview(Sender: TObject; const ACriteria: TScoreFilterCriteria);
+    procedure FilterAccepted(Sender: TObject; const ACriteria: TScoreFilterCriteria);
     procedure FilterCancelled(Sender: TObject);
     procedure LayoutFileColumns;
     function GenreName(const genreId: Integer): string;
@@ -111,7 +111,7 @@ uses
   FireDAC.Stan.Param, Data.DB,
   Constants, Configuration, Data, Form.Nested,
   FMX.Grid_Ops, Str_Ops, Character_Ops,
-  PdfPreview.Form, NameSearch.Form;
+  ScorePreview.Form, NameSearch.Form;
 
 {$R *.fmx}
 
@@ -151,10 +151,10 @@ end; // ShowSelectedRecord
 //
 // I/P       : None
 //
-// O/P       : TPDFFilterCriteria - Default / cleared filter values.
+// O/P       : TScoreFilterCriteria - Default / cleared filter values.
 //
 //***************************************************************************
-function TfSelectPDF.EmptyFilterCriteria: TPDFFilterCriteria;
+function TfSelectPDF.EmptyFilterCriteria: TScoreFilterCriteria;
 begin
   Result.Text := '';
   Result.FilterNames := True;
@@ -172,10 +172,10 @@ end; // EmptyFilterCriteria
 //
 // I/P       : AActive : Boolean - Set True when the chosen criteria are valid.
 //
-// O/P       : TPDFFilterCriteria - Criteria to apply (may be empty).
+// O/P       : TScoreFilterCriteria - Criteria to apply (may be empty).
 //
 //***************************************************************************
-function TfSelectPDF.EffectiveFilterCriteria(out AActive: Boolean): TPDFFilterCriteria;
+function TfSelectPDF.EffectiveFilterCriteria(out AActive: Boolean): TScoreFilterCriteria;
 begin
   if FFilterPreviewing then
   begin
@@ -192,9 +192,9 @@ begin
     Exit;
   end; // else
 
-  if fPDFFilter <> nil then
+  if fScoreFilter <> nil then
   begin
-    AActive := fPDFFilter.CriteriaAreValid(Result);
+    AActive := fScoreFilter.CriteriaAreValid(Result);
   end // if
   else
   begin
@@ -302,7 +302,7 @@ begin
   FFilterCriteria.GenreSelected :=
     progConfig.ReadBool('ManagePDFs\Filter', 'GenreSelected', False);
   FFilterEnabled := progConfig.ReadBool('ManagePDFs\Filter', 'Enabled', False) and
-    (fPDFFilter <> nil) and fPDFFilter.CriteriaAreValid(FFilterCriteria);
+    (fScoreFilter <> nil) and fScoreFilter.CriteriaAreValid(FFilterCriteria);
 end; // LoadFilterSettings
 
 //***************************************************************************
@@ -346,7 +346,7 @@ var
   sql: string;
   whereSql: string;
   textSql: string;
-  criteria: TPDFFilterCriteria;
+  criteria: TScoreFilterCriteria;
   filterActive: Boolean;
   pattern: string;
 
@@ -728,14 +728,14 @@ begin
   bSearch.Enabled := True;
   bCancel.Hint := 'Cancel';
 
-  if fPDFFilter <> nil then
+  if fScoreFilter <> nil then
   begin
-    FPrevOnPreview := fPDFFilter.OnPreview;
-    FPrevOnAccepted := fPDFFilter.OnAccepted;
-    FPrevOnCancelled := fPDFFilter.OnCancelled;
-    fPDFFilter.OnPreview := FilterPreview;
-    fPDFFilter.OnAccepted := FilterAccepted;
-    fPDFFilter.OnCancelled := FilterCancelled;
+    FPrevOnPreview := fScoreFilter.OnPreview;
+    FPrevOnAccepted := fScoreFilter.OnAccepted;
+    FPrevOnCancelled := fScoreFilter.OnCancelled;
+    fScoreFilter.OnPreview := FilterPreview;
+    fScoreFilter.OnAccepted := FilterAccepted;
+    fScoreFilter.OnCancelled := FilterCancelled;
   end // if
   else
   begin
@@ -760,15 +760,15 @@ end; // FormCreate
 //***************************************************************************
 procedure TfSelectPDF.FormDestroy(Sender: TObject);
 begin
-  if (fPDFFilter <> nil) and fPDFFilter.Visible then
+  if (fScoreFilter <> nil) and fScoreFilter.Visible then
   begin
-    fPDFFilter.Hide;
+    fScoreFilter.Hide;
   end; // if
-  if fPDFFilter <> nil then
+  if fScoreFilter <> nil then
   begin
-    fPDFFilter.OnPreview := FPrevOnPreview;
-    fPDFFilter.OnAccepted := FPrevOnAccepted;
-    fPDFFilter.OnCancelled := FPrevOnCancelled;
+    fScoreFilter.OnPreview := FPrevOnPreview;
+    fScoreFilter.OnAccepted := FPrevOnAccepted;
+    fScoreFilter.OnCancelled := FPrevOnCancelled;
   end; // if
 end; // FormDestroy
 
@@ -793,14 +793,14 @@ begin
     Exit;
   end; // if
 
-  if fPDFFilter = nil then
+  if fScoreFilter = nil then
   begin
     Exit;
   end; // if
 
   FFilterPreviewing := True;
   FPreviewCriteria := FFilterCriteria;
-  fPDFFilter.ShowFilter(FFilterCriteria);
+  fScoreFilter.ShowFilter(FFilterCriteria);
 end; // sbFilterClick
 
 //***************************************************************************
@@ -809,13 +809,13 @@ end; // sbFilterClick
 //
 // I/P       : Sender : TObject - The filter form.
 //
-//             ACriteria : TPDFFilterCriteria - Current editor values.
+//             ACriteria : TScoreFilterCriteria - Current editor values.
 //
 // O/P       : None
 //
 //***************************************************************************
 procedure TfSelectPDF.FilterPreview(Sender: TObject;
-  const ACriteria: TPDFFilterCriteria);
+  const ACriteria: TScoreFilterCriteria);
 begin
   FFilterPreviewing := True;
   FPreviewCriteria := ACriteria;
@@ -828,13 +828,13 @@ end; // FilterPreview
 //
 // I/P       : Sender : TObject - The filter form.
 //
-//             ACriteria : TPDFFilterCriteria - Accepted values.
+//             ACriteria : TScoreFilterCriteria - Accepted values.
 //
 // O/P       : None
 //
 //***************************************************************************
 procedure TfSelectPDF.FilterAccepted(Sender: TObject;
-  const ACriteria: TPDFFilterCriteria);
+  const ACriteria: TScoreFilterCriteria);
 begin
   FFilterCriteria := ACriteria;
   FFilterEnabled := True;
@@ -943,7 +943,7 @@ end; // sgFilesSelChanged
 procedure TfSelectPDF.bPreviewClick(Sender: TObject);
 var
   fullPath: string;
-  dlg: TfPdfPreview;
+  dlg: TfScorePreview;
 
 begin
   if not ResolveSelectedPath(fullPath) then
@@ -951,7 +951,7 @@ begin
     Exit;
   end; // if
 
-  dlg := TfPdfPreview.Create(Self);
+  dlg := TfScorePreview.Create(Self);
   try
     dlg.Execute(fullPath);
   finally

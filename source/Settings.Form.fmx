@@ -4,30 +4,30 @@ object fSettings: TfSettings
   BorderIcons = []
   BorderStyle = None
   Caption = 'Form1'
-  ClientHeight = 226
+  ClientHeight = 305
   ClientWidth = 514
   Position = ScreenCenter
   FormFactor.Width = 320
   FormFactor.Height = 480
   FormFactor.Devices = [Desktop]
   OnCreate = FormCreate
+  OnClose = FormClose
   DesignerMasterStyle = 0
-  object gbPDFLocation: TGroupBox
-    Align = Bottom
+  object gbScoreLocation: TGroupBox
+    Align = Top
     Margins.Left = 5.000000000000000000
     Margins.Top = 5.000000000000000000
     Margins.Right = 5.000000000000000000
     Position.X = 5.000000000000000000
-    Position.Y = 76.000000000000000000
+    Position.Y = 80.000000000000000000
     Size.Width = 504.000000000000000000
     Size.Height = 70.000000000000000000
     Size.PlatformDefault = False
-    Text = ' PDF files location '
+    Text = ' Score files location '
     TabOrder = 1
     object ePDFLocation: TEdit
       Touch.InteractiveGestures = [LongTap, DoubleTap]
       Align = Center
-      Anchors = [akLeft, akRight]
       TabOrder = 38
       ReadOnly = True
       Size.Width = 414.000000000000000000
@@ -37,6 +37,7 @@ object fSettings: TfSettings
     object bPDFLocation: TButton
       Align = Right
       StyledSettings = [Style, FontColor]
+      Hint = 'Browse for folder'
       Margins.Top = 5.000000000000000000
       Margins.Right = 5.000000000000000000
       Margins.Bottom = 5.000000000000000000
@@ -54,13 +55,13 @@ object fSettings: TfSettings
     end
   end
   object GroupBox1: TGroupBox
-    Align = Bottom
+    Align = Top
     Margins.Left = 5.000000000000000000
     Margins.Top = 5.000000000000000000
     Margins.Right = 5.000000000000000000
     Margins.Bottom = 5.000000000000000000
     Position.X = 5.000000000000000000
-    Position.Y = 151.000000000000000000
+    Position.Y = 155.000000000000000000
     Size.Width = 504.000000000000000000
     Size.Height = 70.000000000000000000
     Size.PlatformDefault = False
@@ -79,6 +80,7 @@ object fSettings: TfSettings
     object bAudioLocation: TButton
       Align = Right
       StyledSettings = [Style, FontColor]
+      Hint = 'Browse for folder'
       Margins.Top = 5.000000000000000000
       Margins.Right = 5.000000000000000000
       Margins.Bottom = 5.000000000000000000
@@ -95,37 +97,52 @@ object fSettings: TfSettings
       OnClick = bAudioLocationClick
     end
   end
-  object Layout1: TLayout
-    Align = Client
-    Margins.Left = 5.000000000000000000
-    Margins.Top = 5.000000000000000000
-    Margins.Right = 5.000000000000000000
-    Size.Width = 504.000000000000000000
-    Size.Height = 66.000000000000000000
-    Size.PlatformDefault = False
-    TabOrder = 39
-    object Button1: TButton
-      Align = Left
-      Cancel = True
-      StyledSettings = [Style, FontColor]
-      ModalResult = 2
-      Margins.Left = 5.000000000000000000
-      Margins.Top = 5.000000000000000000
-      Position.X = 5.000000000000000000
-      Position.Y = 5.000000000000000000
-      Size.Width = 60.000000000000000000
-      Size.Height = 61.000000000000000000
-      Size.PlatformDefault = False
-      TabOrder = 38
-      Text = #61536
-      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-      TextSettings.Font.Size = 30.000000000000000000
-      TextSettings.Trimming = None
-    end
-  end
   object OpenDialog: TOpenDialog
     Filter = 'PDF files (*.pdf)|*.pdf'
     Left = 335
     Top = 30
+  end
+  object GroupBox2: TGroupBox
+    Align = Top
+    Margins.Left = 5.000000000000000000
+    Margins.Top = 5.000000000000000000
+    Margins.Right = 5.000000000000000000
+    Position.X = 5.000000000000000000
+    Position.Y = 5.000000000000000000
+    Size.Width = 504.000000000000000000
+    Size.Height = 70.000000000000000000
+    Size.PlatformDefault = False
+    Text = ' Library / PC / Device name '
+    TabOrder = 40
+    object eLibraryName: TEdit
+      Touch.InteractiveGestures = [LongTap, DoubleTap]
+      TabOrder = 38
+      Position.X = 20.000000000000000000
+      Position.Y = 29.000000000000000000
+      Size.Width = 471.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+    end
+  end
+  object bBack: TButton
+    Align = Right
+    Cancel = True
+    StyledSettings = [Style, FontColor]
+    Hint = 'Accept'
+    ModalResult = 2
+    Margins.Left = 10.000000000000000000
+    Margins.Top = 5.000000000000000000
+    Margins.Right = 10.000000000000000000
+    Margins.Bottom = 10.000000000000000000
+    Position.X = 444.000000000000000000
+    Position.Y = 235.000000000000000000
+    Size.Width = 60.000000000000000000
+    Size.Height = 60.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 38
+    Text = #61452
+    TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+    TextSettings.Font.Size = 30.000000000000000000
+    TextSettings.Trimming = None
   end
 end

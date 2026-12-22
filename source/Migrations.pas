@@ -138,6 +138,77 @@ end; // AddMigration001
 
 //***************************************************************************
 //
+// OPERATION : Migration 2: give each set a GUID, used to recognise the same
+//             set in an export package and on import (the name can differ
+//             or change).
+//
+//             Existing rows are left NULL rather than given random GUIDs,
+//             so that the same set on different PCs can be given the same
+//             GUID by hand. New sets get one when they are added.
+//
+// I/P       : AMigrator : TDBMigrator - Migrator to register with.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure AddMigration002(AMigrator: TDBMigrator);
+begin
+  AMigrator.AddSQL(2, 'add sets.guid', [
+    'ALTER TABLE sets ADD COLUMN guid TEXT',
+    'CREATE UNIQUE INDEX IF NOT EXISTS ix_sets_guid ' +
+    'ON sets (guid COLLATE NOCASE) WHERE guid IS NOT NULL'
+  ]);
+end; // AddMigration002
+
+//***************************************************************************
+//
+// OPERATION : Migration 3: keep prior score annotations before an import
+//             adds to or replaces them, so the change can be undone.
+//
+// I/P       : AMigrator : TDBMigrator - Migrator to register with.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure AddMigration003(AMigrator: TDBMigrator);
+begin
+  AMigrator.AddSQL(3, 'add annotation_history', [
+    'CREATE TABLE IF NOT EXISTS annotation_history (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT,' +
+    'idScore INTEGER NOT NULL,' +
+    'savedAt TEXT NOT NULL,' +
+    'reason TEXT,' +
+    'annotations TEXT,' +
+    'FOREIGN KEY (idScore) REFERENCES scores (id) ON DELETE CASCADE' +
+    ')',
+    'CREATE INDEX IF NOT EXISTS ix_annotation_history_idScore ' +
+    'ON annotation_history (idScore, id)'
+  ]);
+end; // AddMigration003
+
+//***************************************************************************
+//
+// OPERATION : Migration 4: remember, per score, the linked audio file last
+//             chosen on the play-audio tool bar.
+//
+//             NULL means "use the default linked audio". The value is a
+//             local preference: it is not exported, and it is ignored when
+//             the audio is no longer linked to the score.
+//
+// I/P       : AMigrator : TDBMigrator - Migrator to register with.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure AddMigration004(AMigrator: TDBMigrator);
+begin
+  AMigrator.AddSQL(4, 'add scores.idLastAudio', [
+    'ALTER TABLE scores ADD COLUMN idLastAudio INTEGER'
+  ]);
+end; // AddMigration004
+
+//***************************************************************************
+//
 // OPERATION : Describe the baseline tables and columns that a database
 //             created before migrations must have, to be adopted at
 //             migration 1.
@@ -178,7 +249,10 @@ end; // AddBaseline
 procedure RegisterMigrations(AMigrator: TDBMigrator);
 begin
   AddMigration001(AMigrator);
-  // Add new migrations here: AddMigration002(AMigrator); ...
+  AddMigration002(AMigrator);
+  AddMigration003(AMigrator);
+  AddMigration004(AMigrator);
+  // Add new migrations here: AddMigration005(AMigrator); ...
 end; // RegisterMigrations
 
 //***************************************************************************

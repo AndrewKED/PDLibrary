@@ -2,7 +2,7 @@
 
 Features wanted but not yet scheduled. Move an item to a "Completed" section (or delete it) once it lands.
 
-Last updated: 2026-12-18
+Last updated: 2026-12-21
 
 ## Direction
 
@@ -88,3 +88,15 @@ Open questions: whether to depend on an external library or write the parser in 
 SeePDF is a working name. A candidate is **Pipes & Drums Library** (short forms *PD Library*, *PDL*), which matches the `.pdl` export extension.
 
 The rename touches the exe and project file names, `PROGRAM_NAME` (and with it the `ProgramData` data folder holding `config.ini` and `content.db`) and the About box. The data-folder move is done by hand on each PC (currently three PCs), so no migration code is needed. See [Import-Export.md](Import-Export.md#project-name-and-file-extension).
+
+## 9. Audio choice per set, or one audio file for a whole set
+
+Today the play-audio tool bar remembers one audio choice per score (`scores.idLastAudio`), whether the score is opened on its own or from a set. Set items can already hold a specific score+audio link (`set_items.idLinking`), but the viewer does not use it when opening audio.
+
+Possible future work:
+
+- Remember a different audio file for a score when it is played within a set (per set item), so the same score can use one recording standalone and another in a given set.
+- Let a set have a single audio file for the whole set (one continuous recording), rather than a sequence of per-score audio files. That would need a set-level audio link, playback that carries on across score changes, and probably page-turn schedules per set.
+- Decide the order of precedence: set item audio, then set audio, then the score's remembered choice, then the default link.
+
+Needs schema changes (new migration) and changes to the export/import package format.

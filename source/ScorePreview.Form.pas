@@ -1,10 +1,10 @@
 {*******************************************************************************
-  Unit: PdfPreview.Form
+  Unit: ScorePreview.Form
 
-  Small, centred, read-only PDF preview used when picking scores for a set.
+  Small, centred, read-only score preview used when picking scores for a set.
   About half the screen size so it is distinct from the main viewer.
 *******************************************************************************}
-unit PdfPreview.Form;
+unit ScorePreview.Form;
 
 interface
 
@@ -15,7 +15,7 @@ uses
   DX.Pdf.Viewer.FMX, DX.Pdf.Document;
 
 type
-  TfPdfPreview = class(TForm)
+  TfScorePreview = class(TForm)
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormShow(Sender: TObject);
@@ -30,7 +30,7 @@ type
   end;
 
 var
-  fPdfPreview: TfPdfPreview;
+  fScorePreview: TfScorePreview;
 
 implementation
 
@@ -50,7 +50,7 @@ uses
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPdfPreview.ApplyHalfScreenSize;
+procedure TfScorePreview.ApplyHalfScreenSize;
 var
   screenW: Single;
   screenH: Single;
@@ -80,7 +80,7 @@ end; // ApplyHalfScreenSize
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPdfPreview.SetupEscapeToClose;
+procedure TfScorePreview.SetupEscapeToClose;
 var
   actions: TActionList;
   act: TAction;
@@ -102,7 +102,7 @@ end; // SetupEscapeToClose
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPdfPreview.EscapeCloseExecute(Sender: TObject);
+procedure TfScorePreview.EscapeCloseExecute(Sender: TObject);
 begin
   ModalResult := mrCancel;
 end; // EscapeCloseExecute
@@ -119,7 +119,7 @@ end; // EscapeCloseExecute
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPdfPreview.FormCreate(Sender: TObject);
+procedure TfScorePreview.FormCreate(Sender: TObject);
 var
   i: Integer;
 
@@ -148,7 +148,7 @@ end; // FormCreate
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPdfPreview.FormDestroy(Sender: TObject);
+procedure TfScorePreview.FormDestroy(Sender: TObject);
 begin
   FreeAndNil(FPdfViewer);
 end; // FormDestroy
@@ -162,7 +162,7 @@ end; // FormDestroy
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPdfPreview.FormShow(Sender: TObject);
+procedure TfScorePreview.FormShow(Sender: TObject);
 begin
   ApplyHalfScreenSize;
   if FPdfViewer <> nil then
@@ -180,7 +180,7 @@ end; // FormShow
 // O/P       : Boolean - True when the file loaded and the dialog was shown.
 //
 //***************************************************************************
-function TfPdfPreview.Execute(const AFilePath: string): Boolean;
+function TfScorePreview.Execute(const AFilePath: string): Boolean;
 begin
   Result := False;
   FFilePath := Trim(AFilePath);

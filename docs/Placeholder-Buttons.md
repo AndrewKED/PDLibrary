@@ -16,13 +16,13 @@ Last reviewed: 2026-12-15 (Manage Sets item ops done)
 
 ---
 
-## Manage Scores (`ManagePDFs.Form`)
+## Manage Scores (`ManageScores.Form`)
 
 | Control | Hint / role | Status | Intended behaviour | Notes |
 |---------|-------------|--------|--------------------|-------|
 | `bDelete` | Delete | stub | Delete the selected score row and any audio link; do **not** delete files on disk; refuse if the score is used in a set | Comment in handler outlines the rules |
 | `bSearch` | Search | done | Free-text / find UI for the scores grid | 2026-12-15 — `NameSearch.Form` live match |
-| `bAudio` | Audio | done | Open PDF↔audio linking UI | 2026-12-17 — `PDFAudioLinking.Form` + `SelectAudio.Form` |
+| `bAudio` | Audio | done | Open score↔audio linking UI | 2026-12-17 — `ScoreAudioLinking.Form` + `SelectAudio.Form` |
 
 ## Manage Audio (`ManageAudio.Form`)
 

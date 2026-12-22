@@ -4,7 +4,7 @@ object fNameSearch: TfNameSearch
   BorderIcons = []
   BorderStyle = None
   Caption = 'Search'
-  ClientHeight = 88
+  ClientHeight = 80
   ClientWidth = 420
   Position = ScreenCenter
   FormFactor.Width = 320
@@ -16,25 +16,25 @@ object fNameSearch: TfNameSearch
   object panChrome: TRectangle
     Align = Client
     Fill.Color = claWhite
-    Stroke.Color = claDimgray
-    Stroke.Thickness = 1.000000000000000000
     Size.Width = 420.000000000000000000
-    Size.Height = 88.000000000000000000
+    Size.Height = 80.000000000000000000
     Size.PlatformDefault = False
+    Stroke.Color = claDimgray
     object layMain: TLayout
       Align = Client
-      Margins.Left = 12.000000000000000000
-      Margins.Top = 12.000000000000000000
-      Margins.Right = 12.000000000000000000
-      Margins.Bottom = 12.000000000000000000
-      Size.Width = 396.000000000000000000
-      Size.Height = 64.000000000000000000
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 10.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Size.Width = 400.000000000000000000
+      Size.Height = 60.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 0
       object pButtons: TLayout
         Align = Right
+        Position.X = 260.000000000000000000
         Size.Width = 140.000000000000000000
-        Size.Height = 64.000000000000000000
+        Size.Height = 60.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 1
         object bAccept: TButton
@@ -45,7 +45,7 @@ object fNameSearch: TfNameSearch
           Margins.Left = 8.000000000000000000
           Position.X = 8.000000000000000000
           Size.Width = 60.000000000000000000
-          Size.Height = 64.000000000000000000
+          Size.Height = 60.000000000000000000
           Size.PlatformDefault = False
           TabOrder = 0
           Text = #61452
@@ -64,7 +64,7 @@ object fNameSearch: TfNameSearch
           Margins.Left = 8.000000000000000000
           Position.X = 76.000000000000000000
           Size.Width = 60.000000000000000000
-          Size.Height = 64.000000000000000000
+          Size.Height = 60.000000000000000000
           Size.PlatformDefault = False
           TabOrder = 1
           Text = #61453
@@ -80,8 +80,8 @@ object fNameSearch: TfNameSearch
         Touch.InteractiveGestures = [LongTap, DoubleTap]
         Align = Client
         TabOrder = 0
-        Size.Width = 256.000000000000000000
-        Size.Height = 64.000000000000000000
+        Size.Width = 260.000000000000000000
+        Size.Height = 60.000000000000000000
         Size.PlatformDefault = False
         TextPrompt = 'Search name'
         OnChange = eSearchChange

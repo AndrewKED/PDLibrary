@@ -1,10 +1,10 @@
 {*******************************************************************************
-  Unit: PDFAudioLinking.Form
+  Unit: ScoreAudioLinking.Form
 
   Editor for audio files linked to one score. The grid lists linking rows for
-  the current PDF; Add uses TfSelectAudio; Listen opens the audio player.
+  the current score; Add uses TfSelectAudio; Listen opens the audio player.
 *******************************************************************************}
-unit PDFAudioLinking.Form;
+unit ScoreAudioLinking.Form;
 
 interface
 
@@ -17,7 +17,7 @@ uses
   FMX.Memo.Types, FMX.Memo, FMX.ListBox;
 
 type
-  TfPDFAudioLinking = class(TForm)
+  TfScoreAudioLinking = class(TForm)
     OpenDialog: TOpenDialog;
     lblListStatus: TLabel;
     pPDFs: TPanel;
@@ -80,7 +80,7 @@ type
   end;
 
 var
-  fPDFAudioLinking: TfPDFAudioLinking;
+  fScoreAudioLinking: TfScoreAudioLinking;
 
 implementation
 
@@ -103,7 +103,7 @@ uses
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.SetupEscapeToCancel;
+procedure TfScoreAudioLinking.SetupEscapeToCancel;
 var
   actions: TActionList;
   act: TAction;
@@ -125,7 +125,7 @@ end; // SetupEscapeToCancel
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.EscapeCancelExecute(Sender: TObject);
+procedure TfScoreAudioLinking.EscapeCancelExecute(Sender: TObject);
 begin
   SaveCurrentNotes;
   ModalResult := mrCancel;
@@ -140,7 +140,7 @@ end; // EscapeCancelExecute
 // O/P       : Int64 - linking.id
 //
 //***************************************************************************
-function TfPDFAudioLinking.CurrentLinkId: Int64;
+function TfScoreAudioLinking.CurrentLinkId: Int64;
 var
   row: Integer;
 
@@ -162,7 +162,7 @@ end; // CurrentLinkId
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.SaveCurrentNotes;
+procedure TfScoreAudioLinking.SaveCurrentNotes;
 var
   row: Integer;
 
@@ -199,7 +199,7 @@ end; // SaveCurrentNotes
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.UpdateButtons;
+procedure TfScoreAudioLinking.UpdateButtons;
 var
   hasLink: Boolean;
 
@@ -219,7 +219,7 @@ end; // UpdateButtons
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.UpdateListStatus;
+procedure TfScoreAudioLinking.UpdateListStatus;
 begin
   lblListStatus.Text := Format('%d audio file(s) linked', [Length(linkDetails)]);
 end; // UpdateListStatus
@@ -233,7 +233,7 @@ end; // UpdateListStatus
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.LayoutFileColumns;
+procedure TfScoreAudioLinking.LayoutFileColumns;
 begin
   ResizeGridColumns(sgFiles, [7, 1, 1, 1, 1, 1, 1]);
 end; // LayoutFileColumns
@@ -247,7 +247,7 @@ end; // LayoutFileColumns
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.ShowSelectedLink;
+procedure TfScoreAudioLinking.ShowSelectedLink;
 var
   row: Integer;
 
@@ -279,7 +279,7 @@ end; // ShowSelectedLink
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.LoadLinks(const selectId: Int64);
+procedure TfScoreAudioLinking.LoadLinks(const selectId: Int64);
 var
   row: Integer;
   selectRow: Integer;
@@ -385,7 +385,7 @@ end; // LoadLinks
 //             Boolean - True when a readable audio path was resolved.
 //
 //***************************************************************************
-function TfPDFAudioLinking.ResolveSelectedAudioPath(out AFullPath: string): Boolean;
+function TfScoreAudioLinking.ResolveSelectedAudioPath(out AFullPath: string): Boolean;
 var
   row: Integer;
   rootDir: string;
@@ -436,7 +436,7 @@ end; // ResolveSelectedAudioPath
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.FormCreate(Sender: TObject);
+procedure TfScoreAudioLinking.FormCreate(Sender: TObject);
 begin
   SetupEscapeToCancel;
   FScoreId := 0;
@@ -459,7 +459,7 @@ end; // FormCreate
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.FormDestroy(Sender: TObject);
+procedure TfScoreAudioLinking.FormDestroy(Sender: TObject);
 begin
   SaveCurrentNotes;
   progConfig.WriteBool('PDFAudioLinking', 'SortAscending', sortFwd);
@@ -476,7 +476,7 @@ end; // FormDestroy
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.FormClose(Sender: TObject; var Action: TCloseAction);
+procedure TfScoreAudioLinking.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
   SaveCurrentNotes;
 end; // FormClose
@@ -490,7 +490,7 @@ end; // FormClose
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.FormActivate(Sender: TObject);
+procedure TfScoreAudioLinking.FormActivate(Sender: TObject);
 begin
   LayoutFileColumns;
   sgFiles.SetFocus;
@@ -505,7 +505,7 @@ end; // FormActivate
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.FormResize(Sender: TObject);
+procedure TfScoreAudioLinking.FormResize(Sender: TObject);
 begin
   LayoutFileColumns;
 end; // FormResize
@@ -519,7 +519,7 @@ end; // FormResize
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.sgFilesSelChanged(Sender: TObject);
+procedure TfScoreAudioLinking.sgFilesSelChanged(Sender: TObject);
 var
   row: Integer;
   prevId: Int64;
@@ -558,7 +558,7 @@ end; // sgFilesSelChanged
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.sgFilesHeaderClick(Column: TColumn);
+procedure TfScoreAudioLinking.sgFilesHeaderClick(Column: TColumn);
 begin
   if Column = scTitle then
   begin
@@ -577,7 +577,7 @@ end; // sgFilesHeaderClick
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.bAddPDFClick(Sender: TObject);
+procedure TfScoreAudioLinking.bAddPDFClick(Sender: TObject);
 var
   audioId: Int64;
   newLinkId: Int64;
@@ -675,7 +675,7 @@ end; // bAddPDFClick
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.bRemovePDFClick(Sender: TObject);
+procedure TfScoreAudioLinking.bRemovePDFClick(Sender: TObject);
 var
   row: Integer;
   linkId: Int64;
@@ -735,7 +735,7 @@ end; // bRemovePDFClick
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.bListenClick(Sender: TObject);
+procedure TfScoreAudioLinking.bListenClick(Sender: TObject);
 var
   fullPath: string;
   dlg: TfPlayAudio;
@@ -766,7 +766,7 @@ end; // bListenClick
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.bAcceptClick(Sender: TObject);
+procedure TfScoreAudioLinking.bAcceptClick(Sender: TObject);
 begin
   SaveCurrentNotes;
   ModalResult := mrOk;
@@ -781,7 +781,7 @@ end; // bAcceptClick
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.bCancelClick(Sender: TObject);
+procedure TfScoreAudioLinking.bCancelClick(Sender: TObject);
 begin
   SaveCurrentNotes;
   ModalResult := mrCancel;
@@ -798,7 +798,7 @@ end; // bCancelClick
 // O/P       : None
 //
 //***************************************************************************
-procedure TfPDFAudioLinking.Execute(const AScoreId: Int64; const AScoreTitle: string);
+procedure TfScoreAudioLinking.Execute(const AScoreId: Int64; const AScoreTitle: string);
 begin
   FScoreId := AScoreId;
   FScoreTitle := Trim(AScoreTitle);

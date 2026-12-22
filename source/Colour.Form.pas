@@ -1,9 +1,10 @@
 {*******************************************************************************
   Unit: Colour.Form
 
-  Centred fixed-palette colour picker for markup annotations. Presents a 6x6
-  matrix of standard colours (white through black, plus common hues) using the
-  same 60x60 choice panels as the opacity dialog.
+  Combined colour and opacity picker for markup annotations. The 6x6 palette
+  is laid out as six rows of related shades. Each row has a treble clef and
+  staff lines that run across the row. Each colour is shown as uncovered
+  quavers, then the same quavers behind 100%, 50%, and 25% colour swatches.
 *******************************************************************************}
 unit Colour.Form;
 
@@ -13,25 +14,27 @@ uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Actions,
   System.Variants,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs,
-  FMX.StdCtrls, FMX.Controls.Presentation, FMX.Layouts, FMX.Objects;
+  FMX.StdCtrls, FMX.Controls.Presentation, FMX.Layouts, FMX.Objects,
+  Score.InkPreview;
 
 type
   TfColour = class(TForm)
+    recBackground: TRectangle;
     layButtons: TLayout;
     procedure FormCreate(Sender: TObject);
   private
     FSelectedColor: TAlphaColor;
-    FSwatches: array[0..35] of TPanel;
-    FFills: array[0..35] of TRectangle;
+    FSelectedLevel: Integer;
+    FRows: array[0..5] of TMarkupInkStaffRow;
     procedure SetupEscapeToCancel;
     procedure EscapeCancelExecute(Sender: TObject);
     procedure BuildSwatches;
-    procedure StyleSwatch(AIndex: Integer; ASelected: Boolean);
     procedure ApplySelection;
-    procedure SwatchClick(Sender: TObject);
+    procedure RowChoice(Sender: TObject; ACol: Integer; ALevel: Integer);
     function NearestPaletteIndex(AColor: TAlphaColor): Integer;
   public
-    function Execute(var AColor: TAlphaColor): Boolean;
+    function Execute(var AColor: TAlphaColor; var ALevel: Integer;
+      AMode: TMarkupInkMode = imBlock): Boolean;
   end;
 
 var
@@ -44,12 +47,15 @@ implementation
 const
   CCols = 6;
   CRows = 6;
-  CCell = 60;
-  CGap = 10;
+  CStripW = 212;
+  CStripH = 48;
+  CClefW = 30;
+  CGapH = 10;
+  CGapV = 15;
   CPadL = 16;
-  CPadT = 20;
+  CPadT = 16;
   CPadR = 16;
-  CPadB = 20;
+  CPadB = 16;
 
   // Fixed 6x6 palette: greys, pastels, bright, mid, dark, extras.
   CPalette: array[0..35] of TAlphaColor = (
@@ -85,7 +91,7 @@ end; // SetupEscapeToCancel
 
 //***************************************************************************
 //
-// OPERATION : Cancel the modal colour picker.
+// OPERATION : Cancel the modal colour and opacity picker.
 //
 // I/P       : Sender : TObject - The Escape action.
 //
@@ -99,39 +105,7 @@ end; // EscapeCancelExecute
 
 //***************************************************************************
 //
-// OPERATION : Paint selection chrome on one palette swatch.
-//
-// I/P       : AIndex : Integer - Palette slot 0..35.
-//
-//             ASelected : Boolean - True for the current choice.
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfColour.StyleSwatch(AIndex: Integer; ASelected: Boolean);
-begin
-  if (AIndex < 0) or (AIndex > High(FFills)) then
-  begin
-    Exit;
-  end; // if
-
-  if ASelected then
-  begin
-    FFills[AIndex].Stroke.Color := TAlphaColors.Black;
-    FFills[AIndex].Stroke.Thickness := 3;
-    FSwatches[AIndex].Opacity := 1.0;
-  end // if
-  else
-  begin
-    FFills[AIndex].Stroke.Color := $FFB0B0B0;
-    FFills[AIndex].Stroke.Thickness := 1;
-    FSwatches[AIndex].Opacity := 0.95;
-  end; // else
-end; // StyleSwatch
-
-//***************************************************************************
-//
-// OPERATION : Refresh selection borders for the current colour.
+// OPERATION : Refresh selection borders for the current colour and opacity.
 //
 // I/P       : None
 //
@@ -141,14 +115,33 @@ end; // StyleSwatch
 procedure TfColour.ApplySelection;
 var
   i: Integer;
-  selected: Integer;
+  selectedColour: Integer;
 
 begin
-  selected := NearestPaletteIndex(FSelectedColor);
-  FSelectedColor := CPalette[selected];
-  for i := 0 to High(FSwatches) do
+  selectedColour := NearestPaletteIndex(FSelectedColor);
+  FSelectedColor := CPalette[selectedColour];
+  if FSelectedLevel < 0 then
   begin
-    StyleSwatch(i, i = selected);
+    FSelectedLevel := 0;
+  end // if
+  else if FSelectedLevel > 2 then
+  begin
+    FSelectedLevel := 2;
+  end; // else if
+
+  for i := 0 to CRows - 1 do
+  begin
+    if FRows[i] <> nil then
+    begin
+      if i = selectedColour div CCols then
+      begin
+        FRows[i].SetSelection(selectedColour mod CCols, FSelectedLevel);
+      end // if
+      else
+      begin
+        FRows[i].SetSelection(-1, -1);
+      end; // else
+    end; // if
   end; // for
 end; // ApplySelection
 
@@ -195,7 +188,7 @@ end; // NearestPaletteIndex
 
 //***************************************************************************
 //
-// OPERATION : Build the 6x6 matrix of clickable colour panels.
+// OPERATION : Build one staff row, with a treble clef, for each palette row.
 //
 // I/P       : None
 //
@@ -204,86 +197,75 @@ end; // NearestPaletteIndex
 //***************************************************************************
 procedure TfColour.BuildSwatches;
 var
-  i: Integer;
+  colourIndex: Integer;
   col: Integer;
   row: Integer;
-  panel: TPanel;
-  fill: TRectangle;
+  rowWidth: Single;
+  staffRow: TMarkupInkStaffRow;
 
 begin
-  for i := 0 to High(CPalette) do
+  rowWidth := CClefW + CCols * CStripW + (CCols - 1) * CGapH;
+
+  for row := 0 to CRows - 1 do
   begin
-    col := i mod CCols;
-    row := i div CCols;
-
-    panel := TPanel.Create(Self);
-    panel.Parent := layButtons;
-    panel.Tag := i;
-    panel.Cursor := crHandPoint;
-    panel.Position.X := CPadL + col * (CCell + CGap);
-    panel.Position.Y := CPadT + row * (CCell + CGap);
-    panel.Width := CCell;
-    panel.Height := CCell;
-    panel.OnClick := SwatchClick;
-
-    fill := TRectangle.Create(panel);
-    fill.Parent := panel;
-    fill.Align := TAlignLayout.Client;
-    fill.Margins.Left := 4;
-    fill.Margins.Top := 4;
-    fill.Margins.Right := 4;
-    fill.Margins.Bottom := 4;
-    fill.Fill.Kind := TBrushKind.Solid;
-    fill.Fill.Color := CPalette[i];
-    fill.Stroke.Kind := TBrushKind.Solid;
-    fill.XRadius := 4;
-    fill.YRadius := 4;
-    fill.HitTest := False;
-
-    FSwatches[i] := panel;
-    FFills[i] := fill;
+    staffRow := TMarkupInkStaffRow.Create(Self);
+    staffRow.Parent := layButtons;
+    staffRow.Tag := row;
+    staffRow.Position.X := CPadL;
+    staffRow.Position.Y := CPadT + row * (CStripH + CGapV);
+    staffRow.Width := rowWidth;
+    staffRow.Height := CStripH;
+    staffRow.SetLayout(CClefW, CStripW, CGapH);
+    for col := 0 to CCols - 1 do
+    begin
+      colourIndex := row * CCols + col;
+      staffRow.SetColour(col, CPalette[colourIndex]);
+    end; // for
+    staffRow.OnChoice := RowChoice;
+    FRows[row] := staffRow;
   end; // for
 
-  ClientWidth := Trunc(CPadL + CCols * CCell + (CCols - 1) * CGap + CPadR);
-  ClientHeight := Trunc(CPadT + CRows * CCell + (CRows - 1) * CGap + CPadB);
+  ClientWidth := Trunc(CPadL + rowWidth + CPadR);
+  ClientHeight := Trunc(CPadT + CRows * CStripH + (CRows - 1) * CGapV + CPadB);
 end; // BuildSwatches
 
 //***************************************************************************
 //
-// OPERATION : Accept the clicked palette colour and close the dialog.
+// OPERATION : Accept the clicked colour and opacity, then close the dialog.
 //
-// I/P       : Sender : TObject - The panel (or child) that was clicked.
+// I/P       : Sender : TObject - The staff row that was clicked.
+//
+//             ACol : Integer - Colour column on that row.
+//
+//             ALevel : Integer - Opacity level 0..2.
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfColour.SwatchClick(Sender: TObject);
+procedure TfColour.RowChoice(Sender: TObject; ACol: Integer; ALevel: Integer);
 var
-  host: TFmxObject;
   idx: Integer;
 
 begin
-  host := Sender as TFmxObject;
-  while (host <> nil) and not (host is TPanel) do
+  if not (Sender is TMarkupInkStaffRow) then
   begin
-    host := host.Parent;
-  end; // while
-
-  if host is TPanel then
-  begin
-    idx := TPanel(host).Tag;
-    if (idx >= 0) and (idx <= High(CPalette)) then
-    begin
-      FSelectedColor := CPalette[idx];
-      ApplySelection;
-      ModalResult := mrOk;
-    end; // if
+    Exit;
   end; // if
-end; // SwatchClick
+
+  idx := TMarkupInkStaffRow(Sender).Tag * CCols + ACol;
+  if (idx >= 0) and (idx <= High(CPalette)) and
+     (ALevel >= 0) and (ALevel <= 2) then
+  begin
+    FSelectedColor := CPalette[idx];
+    FSelectedLevel := ALevel;
+    ApplySelection;
+    ModalResult := mrOk;
+  end; // if
+end; // RowChoice
 
 //***************************************************************************
 //
-// OPERATION : Create the palette matrix and Escape shortcut.
+// OPERATION : Create the colour/opacity matrix and Escape shortcut.
 //
 // I/P       : Sender : TObject - The form being created.
 //
@@ -292,30 +274,53 @@ end; // SwatchClick
 //***************************************************************************
 procedure TfColour.FormCreate(Sender: TObject);
 begin
+  Caption := 'Colour and opacity';
+  Fill.Kind := TBrushKind.Solid;
+  Fill.Color := TAlphaColors.White;
   SetupEscapeToCancel;
   FSelectedColor := TAlphaColors.Red;
+  FSelectedLevel := 0;
   BuildSwatches;
   ApplySelection;
 end; // FormCreate
 
 //***************************************************************************
 //
-// OPERATION : Show the centred colour matrix and return the chosen colour.
+// OPERATION : Show the centred picker and return the chosen colour and
+//             opacity.
 //
 // I/P       : AColor : TAlphaColor - Incoming/outgoing RGB colour.
 //
-// O/P       : Boolean - True when the user picked a colour.
+//             ALevel : Integer - Incoming/outgoing level (0/1/2).
+//
+//             AMode : TMarkupInkMode - Swatch style for the active tool:
+//             imBlock (shapes, move, erase), imText ("Tt"), imLine (pen).
+//
+// O/P       : Boolean - True when the user picked a colour and opacity.
 //
 //***************************************************************************
-function TfColour.Execute(var AColor: TAlphaColor): Boolean;
+function TfColour.Execute(var AColor: TAlphaColor; var ALevel: Integer;
+  AMode: TMarkupInkMode): Boolean;
+var
+  i: Integer;
+
 begin
+  for i := 0 to CRows - 1 do
+  begin
+    if FRows[i] <> nil then
+    begin
+      FRows[i].SetInkMode(AMode);
+    end; // if
+  end; // for
   FSelectedColor := AColor;
+  FSelectedLevel := ALevel;
   ApplySelection;
   Result := ShowModal = mrOk;
   if Result then
   begin
     AColor := FSelectedColor;
+    ALevel := FSelectedLevel;
   end; // if
 end; // Execute
 
-end.
+end. // Colour.Form

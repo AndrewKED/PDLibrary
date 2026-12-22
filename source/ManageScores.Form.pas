@@ -1,4 +1,4 @@
-﻿unit ManagePDFs.Form;
+﻿unit ManageScores.Form;
 
 interface
 
@@ -8,10 +8,10 @@ uses
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
   FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, System.Rtti, FMX.Grid.Style,
   FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox,
-  PDFFilter.Form, Export.Select;
+  ScoreFilter.Form, Pdl.Select;
 
 type
-  TfManagePDFs = class(TForm)
+  TfManageScores = class(TForm)
     OpenDialog: TOpenDialog;
     sgFiles: TStringGrid;
     ccSelect: TCheckColumn;
@@ -96,8 +96,8 @@ type
       FselectedFilePath : String;
       FFilterEnabled: Boolean;
       FFilterPreviewing: Boolean;
-      FFilterCriteria: TPDFFilterCriteria;
-      FPreviewCriteria: TPDFFilterCriteria;
+      FFilterCriteria: TScoreFilterCriteria;
+      FPreviewCriteria: TScoreFilterCriteria;
       FTotalCount: Integer;
       FExportIds: TExportIdList;
     procedure SelectGenre(const genreId : Integer);
@@ -112,12 +112,12 @@ type
     procedure ShowSelectedRecord;
     procedure UpdateFilterButton;
     procedure UpdateListStatus;
-    function EmptyFilterCriteria: TPDFFilterCriteria;
-    function EffectiveFilterCriteria(out AActive: Boolean): TPDFFilterCriteria;
+    function EmptyFilterCriteria: TScoreFilterCriteria;
+    function EffectiveFilterCriteria(out AActive: Boolean): TScoreFilterCriteria;
     procedure LoadFilterSettings;
     procedure SaveFilterSettings;
-    procedure FilterPreview(Sender: TObject; const ACriteria: TPDFFilterCriteria);
-    procedure FilterAccepted(Sender: TObject; const ACriteria: TPDFFilterCriteria);
+    procedure FilterPreview(Sender: TObject; const ACriteria: TScoreFilterCriteria);
+    procedure FilterAccepted(Sender: TObject; const ACriteria: TScoreFilterCriteria);
     procedure FilterCancelled(Sender: TObject);
     function FileAlreadyListed(const fileHash : String;
                                const filePath : String;
@@ -136,7 +136,7 @@ type
   end;
 
 var
-  fManagePDFs: TfManagePDFs;
+  fManageScores: TfManageScores;
 
 implementation
 
@@ -147,8 +147,8 @@ uses
 {$ENDIF}
   FireDAC.Stan.Param, Data.DB,
   Constants, Configuration, Data,
-  PdfPreview.Form, NameSearch.Form, PDFAudioLinking.Form,
-  Export.Package,
+  ScorePreview.Form, NameSearch.Form, ScoreAudioLinking.Form,
+  Pdl.Package,
   Hash_Ops, FMX.Grid_Ops, Str_Ops, Character_Ops;
 
 {$R *.fmx}
@@ -160,7 +160,7 @@ uses
 // O/P : None
 //
 //***************************************************************************
-procedure TfManagePDFs.SelectGenre(const genreId : Integer);
+procedure TfManageScores.SelectGenre(const genreId : Integer);
 var
   i : Integer;
 
@@ -187,7 +187,7 @@ end; // SelectGenre
 // O/P : None
 //
 //***************************************************************************
-procedure TfManagePDFs.ShowSelectedRecord;
+procedure TfManageScores.ShowSelectedRecord;
 var
   row : Integer;
   rootDir : String;
@@ -249,7 +249,7 @@ end; // ShowSelectedScore
 // O/P : Boolean - TRUE when a matching score already exists.
 //
 //***************************************************************************
-function TfManagePDFs.FileAlreadyListed(const fileHash : String;
+function TfManageScores.FileAlreadyListed(const fileHash : String;
                                         const filePath : String;
                                         out existingTitle : String) : Boolean;
 begin
@@ -281,7 +281,7 @@ end; // FileAlreadyListed
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.SetEditing(const editing : Boolean);
+procedure TfManageScores.SetEditing(const editing : Boolean);
 begin
   editingRecord := editing;
 
@@ -313,7 +313,7 @@ end;
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.SetExporting(const exporting : Boolean);
+procedure TfManageScores.SetExporting(const exporting : Boolean);
 var
   row: Integer;
 
@@ -331,6 +331,8 @@ begin
   bExport.Visible := not exporting;
   bSearch.Visible := True;
   sbFilter.Visible := True;
+  ArrangeLeftControls([bView, bPreview, bAdd, bEdit, bAudio, bSearch,
+    sbFilter, bExport, bDelete]);
 
   pOptions.Visible := True;
   pEdit.Visible := exporting;
@@ -372,7 +374,7 @@ end; // SetExporting
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.ApplyExportChecksToGrid;
+procedure TfManageScores.ApplyExportChecksToGrid;
 var
   ids: TArray<Int64>;
   row: Integer;
@@ -397,7 +399,7 @@ end; // ApplyExportChecksToGrid
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.TickShownExportRows;
+procedure TfManageScores.TickShownExportRows;
 var
   row: Integer;
 
@@ -426,7 +428,7 @@ end; // TickShownExportRows
 // O/P       : string - Title, or blank when nothing is ticked.
 //
 //***************************************************************************
-function TfManagePDFs.CurrentExportTitle: string;
+function TfManageScores.CurrentExportTitle: string;
 var
   row: Integer;
   ids: TArray<Int64>;
@@ -451,16 +453,18 @@ end; // CurrentExportTitle
 
 //***************************************************************************
 //
-// OPERATION : Save the ticked PDFs to a new .pdl package.
+// OPERATION : Save the ticked scores to a new .pdl package, or add them to
+//             an existing one.
 //
 // I/P       : None
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.AcceptExport;
+procedure TfManageScores.AcceptExport;
 var
   fileName: string;
+  addToExisting: Boolean;
 
 begin
   if (FExportIds = nil) or (FExportIds.Count = 0) then
@@ -469,14 +473,18 @@ begin
     Exit;
   end; // if
 
-  if not ChooseNewPdlFile(Self, SuggestedPdlName(CurrentExportTitle),
-    fileName) then
+  if not ChoosePdlFile(Self, SuggestedPdlName(CurrentExportTitle),
+    fileName, addToExisting) then
   begin
     Exit;
   end; // if
 
   try
-    WriteExportPackage(fileName, ekScores, FExportIds.ToArray);
+    if not WriteExportPackage(fileName, ekScores, FExportIds.ToArray,
+      addToExisting, ConfirmPackageReplace) then
+    begin
+      Exit;
+    end; // if
   except
     on E: Exception do
     begin
@@ -486,7 +494,14 @@ begin
     end; // on
   end; // try
 
-  FMX.Dialogs.ShowMessage('Exported to ' + fileName);
+  if addToExisting then
+  begin
+    FMX.Dialogs.ShowMessage('Added to ' + fileName);
+  end // if
+  else
+  begin
+    FMX.Dialogs.ShowMessage('Exported to ' + fileName);
+  end; // else
   SetExporting(False);
 end; // AcceptExport
 
@@ -500,7 +515,7 @@ end; // AcceptExport
 // O/P : None
 //
 //***************************************************************************
-procedure TfManagePDFs.RepairFilePaths;
+procedure TfManageScores.RepairFilePaths;
 type
   TRecordFile = record
     Id : Int64;
@@ -603,7 +618,7 @@ end; // RepairFilePaths
 // O/P : None
 //
 //***************************************************************************
-function TfManagePDFs.EmptyFilterCriteria: TPDFFilterCriteria;
+function TfManageScores.EmptyFilterCriteria: TScoreFilterCriteria;
 begin
   Result.Text := '';
   Result.FilterNames := True;
@@ -615,7 +630,7 @@ begin
   Result.GenreSelected := False;
 end; // EmptyFilterCriteria
 
-function TfManagePDFs.EffectiveFilterCriteria(out AActive: Boolean): TPDFFilterCriteria;
+function TfManageScores.EffectiveFilterCriteria(out AActive: Boolean): TScoreFilterCriteria;
 begin
   if FFilterPreviewing then
   begin
@@ -632,9 +647,9 @@ begin
     Exit;
   end; // else
 
-  if fPDFFilter <> nil then
+  if fScoreFilter <> nil then
   begin
-    AActive := fPDFFilter.CriteriaAreValid(Result);
+    AActive := fScoreFilter.CriteriaAreValid(Result);
   end // if
   else
   begin
@@ -642,7 +657,7 @@ begin
   end; // else
 end; // EffectiveFilterCriteria
 
-procedure TfManagePDFs.UpdateFilterButton;
+procedure TfManageScores.UpdateFilterButton;
 begin
   if FFilterEnabled then
   begin
@@ -658,7 +673,7 @@ begin
   end; // else
 end; // UpdateFilterButton
 
-procedure TfManagePDFs.UpdateListStatus;
+procedure TfManageScores.UpdateListStatus;
 begin
   if lblListStatus = nil then
   begin
@@ -682,7 +697,7 @@ begin
   end; // if
 end; // UpdateListStatus
 
-procedure TfManagePDFs.LoadFilterSettings;
+procedure TfManageScores.LoadFilterSettings;
 begin
   FFilterCriteria := EmptyFilterCriteria;
   FFilterCriteria.Text := progConfig.ReadString('ManagePDFs\Filter', 'Text', '');
@@ -701,10 +716,10 @@ begin
   FFilterCriteria.GenreSelected :=
     progConfig.ReadBool('ManagePDFs\Filter', 'GenreSelected', False);
   FFilterEnabled := progConfig.ReadBool('ManagePDFs\Filter', 'Enabled', False) and
-    (fPDFFilter <> nil) and fPDFFilter.CriteriaAreValid(FFilterCriteria);
+    (fScoreFilter <> nil) and fScoreFilter.CriteriaAreValid(FFilterCriteria);
 end; // LoadFilterSettings
 
-procedure TfManagePDFs.SaveFilterSettings;
+procedure TfManageScores.SaveFilterSettings;
 begin
   progConfig.WriteBool('ManagePDFs\Filter', 'Enabled', FFilterEnabled);
   progConfig.WriteString('ManagePDFs\Filter', 'Text', FFilterCriteria.Text);
@@ -729,14 +744,14 @@ end; // SaveFilterSettings
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.LoadRecords(const selectId : Int64);
+procedure TfManageScores.LoadRecords(const selectId : Int64);
 var
   row : Integer;
   selectRow : Integer;
   sql: string;
   whereSql: string;
   textSql: string;
-  criteria: TPDFFilterCriteria;
+  criteria: TScoreFilterCriteria;
   filterActive: Boolean;
   pattern: string;
 
@@ -938,7 +953,7 @@ end; // LoadRecords
 // O/P : None
 //
 //***************************************************************************
-procedure TfManagePDFs.sgFilesSelChanged(Sender: TObject);
+procedure TfManageScores.sgFilesSelChanged(Sender: TObject);
 begin
   if ((sgFiles.Selected >= 0) and
       (sgFiles.Selected < Length(recordDetails))) then
@@ -959,7 +974,7 @@ end; // sgFilesSelChanged
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.bAddClick(Sender: TObject);
+procedure TfManageScores.bAddClick(Sender: TObject);
 begin
   addingRecord := True;
   SetEditing(TRUE);
@@ -986,10 +1001,10 @@ end;
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.bAudioClick(Sender: TObject);
+procedure TfManageScores.bAudioClick(Sender: TObject);
 var
   row: Integer;
-  dlg: TfPDFAudioLinking;
+  dlg: TfScoreAudioLinking;
 
 begin
   if editingRecord or exportingRecord then
@@ -1002,7 +1017,7 @@ begin
     Exit;
   end; // if
 
-  dlg := TfPDFAudioLinking.Create(Self);
+  dlg := TfScoreAudioLinking.Create(Self);
   try
     dlg.Execute(recordDetails[row].Id, sgFiles.Cells[1, row]);
   finally
@@ -1020,7 +1035,7 @@ end; // bAudioClick
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.bCancelClick(Sender: TObject);
+procedure TfManageScores.bCancelClick(Sender: TObject);
 begin
   if exportingRecord then
   begin
@@ -1042,7 +1057,7 @@ end;
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.bEditClick(Sender: TObject);
+procedure TfManageScores.bEditClick(Sender: TObject);
 begin
   if ((sgFiles.Selected < 0) or
       (sgFiles.Selected >= Length(recordDetails))) then
@@ -1065,7 +1080,7 @@ end;
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.bExportClick(Sender: TObject);
+procedure TfManageScores.bExportClick(Sender: TObject);
 begin
   if editingRecord or exportingRecord then
   begin
@@ -1090,7 +1105,7 @@ end; // bExportClick
 // O/P : None
 //
 //***************************************************************************
-procedure TfManagePDFs.bOpenFileClick(Sender: TObject);
+procedure TfManageScores.bOpenFileClick(Sender: TObject);
 var
   rootDir : String;
   fullBase : String;
@@ -1158,7 +1173,7 @@ end; // bOpenFileClick
 //             Boolean - True when a readable PDF path was resolved.
 //
 //***************************************************************************
-function TfManagePDFs.ResolveSelectedPath(out AFullPath: string): Boolean;
+function TfManageScores.ResolveSelectedPath(out AFullPath: string): Boolean;
 var
   row: Integer;
   rootDir: string;
@@ -1209,10 +1224,10 @@ end; // ResolveSelectedPath
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.bPreviewClick(Sender: TObject);
+procedure TfManageScores.bPreviewClick(Sender: TObject);
 var
   fullPath: string;
-  dlg: TfPdfPreview;
+  dlg: TfScorePreview;
 
 begin
   if exportingRecord then
@@ -1224,7 +1239,7 @@ begin
     Exit;
   end; // if
 
-  dlg := TfPdfPreview.Create(Self);
+  dlg := TfScorePreview.Create(Self);
   try
     dlg.Execute(fullPath);
   finally
@@ -1242,7 +1257,7 @@ end; // bPreviewClick
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.bSearchClick(Sender: TObject);
+procedure TfManageScores.bSearchClick(Sender: TObject);
 var
   startRow: Integer;
   dlg: TfNameSearch;
@@ -1292,7 +1307,7 @@ end; // bSearchClick
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.bViewClick(Sender: TObject);
+procedure TfManageScores.bViewClick(Sender: TObject);
 begin
   if exportingRecord then
   begin
@@ -1310,7 +1325,7 @@ end;
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.cbGenrePopup(Sender: TObject);
+procedure TfManageScores.cbGenrePopup(Sender: TObject);
 begin
  if not editingRecord then
     cbGenre.DropDown; // already open → toggle closed
@@ -1325,7 +1340,7 @@ end;
 //  O/P       :
 //
 
-procedure TfManagePDFs.bDeleteClick(Sender: TObject);
+procedure TfManageScores.bDeleteClick(Sender: TObject);
 begin
   // this will delete the row and any link to a audio file/s.
   // It will not delete the actual PDF (or any linked the audio file/s)
@@ -1341,7 +1356,7 @@ end;
 // O/P : Single - The scrollbar width, or 0 when it is not showing.
 //
 //***************************************************************************
-function TfManagePDFs.VerticalScrollBarWidth : Single;
+function TfManageScores.VerticalScrollBarWidth : Single;
 
   function FindBar(parent : TFmxObject) : TScrollBar;
   var
@@ -1394,7 +1409,7 @@ end; // VerticalScrollBarWidth
 // O/P       : string - Matching TUNE_TYPES name, or blank when unknown.
 //
 //***************************************************************************
-function TfManagePDFs.GenreName(const genreId: Integer): string;
+function TfManageScores.GenreName(const genreId: Integer): string;
 var
   n: Integer;
 
@@ -1410,7 +1425,7 @@ begin
   end; // for
 end; // GenreName
 
-procedure TfManagePDFs.LayoutFileColumns;
+procedure TfManageScores.LayoutFileColumns;
 begin
   ResizeGridColumns(sgFiles, [1, 7, 2, 2, 1]);
 end; // LayoutFileColumns
@@ -1424,7 +1439,7 @@ end; // LayoutFileColumns
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.FormActivate(Sender: TObject);
+procedure TfManageScores.FormActivate(Sender: TObject);
 begin
   LayoutFileColumns;
 
@@ -1440,7 +1455,7 @@ end;
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.FormResize(Sender: TObject);
+procedure TfManageScores.FormResize(Sender: TObject);
 begin
   LayoutFileColumns;
 end;
@@ -1466,7 +1481,7 @@ end;
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.SetupEscapeToCancel;
+procedure TfManageScores.SetupEscapeToCancel;
 var
   actions: TActionList;
   act: TAction;
@@ -1490,7 +1505,7 @@ end; // SetupEscapeToCancel
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.EscapeCancelExecute(Sender: TObject);
+procedure TfManageScores.EscapeCancelExecute(Sender: TObject);
 begin
   if exportingRecord then
   begin
@@ -1515,7 +1530,7 @@ end; // EscapeCancelExecute
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.FormKeyDown(Sender: TObject; var Key: Word;
+procedure TfManageScores.FormKeyDown(Sender: TObject; var Key: Word;
   var KeyChar: WideChar; Shift: TShiftState);
 var
   focusedObj: TObject;
@@ -1540,7 +1555,7 @@ begin
   end; // if
 end; // FormKeyDown
 
-procedure TfManagePDFs.FormCreate(Sender: TObject);
+procedure TfManageScores.FormCreate(Sender: TObject);
 var
   n : Integer;
 
@@ -1564,11 +1579,11 @@ begin
     cbGenre.Items.AddObject(TUNE_TYPES[n].name, TObject(TUNE_TYPES[n].id));
   end; // for
 
-  if fPDFFilter <> nil then
+  if fScoreFilter <> nil then
   begin
-    fPDFFilter.OnPreview := FilterPreview;
-    fPDFFilter.OnAccepted := FilterAccepted;
-    fPDFFilter.OnCancelled := FilterCancelled;
+    fScoreFilter.OnPreview := FilterPreview;
+    fScoreFilter.OnAccepted := FilterAccepted;
+    fScoreFilter.OnCancelled := FilterCancelled;
   end; // if
 
   LoadFilterSettings;
@@ -1587,18 +1602,18 @@ end; // FormCreate
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.FormDestroy(Sender: TObject);
+procedure TfManageScores.FormDestroy(Sender: TObject);
 begin
   FreeAndNil(FExportIds);
-  if (fPDFFilter <> nil) and fPDFFilter.Visible then
+  if (fScoreFilter <> nil) and fScoreFilter.Visible then
   begin
-    fPDFFilter.Hide;
+    fScoreFilter.Hide;
   end; // if
-  if fPDFFilter <> nil then
+  if fScoreFilter <> nil then
   begin
-    fPDFFilter.OnPreview := nil;
-    fPDFFilter.OnAccepted := nil;
-    fPDFFilter.OnCancelled := nil;
+    fScoreFilter.OnPreview := nil;
+    fScoreFilter.OnAccepted := nil;
+    fScoreFilter.OnCancelled := nil;
   end; // if
 end; // FormDestroy
 
@@ -1611,7 +1626,7 @@ end; // FormDestroy
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.sbFilterClick(Sender: TObject);
+procedure TfManageScores.sbFilterClick(Sender: TObject);
 begin
   if editingRecord then
   begin
@@ -1627,14 +1642,14 @@ begin
     Exit;
   end; // if
 
-  if fPDFFilter = nil then
+  if fScoreFilter = nil then
   begin
     Exit;
   end; // if
 
   FFilterPreviewing := True;
   FPreviewCriteria := FFilterCriteria;
-  fPDFFilter.ShowFilter(FFilterCriteria);
+  fScoreFilter.ShowFilter(FFilterCriteria);
 end; // sbFilterClick
 
 //***************************************************************************
@@ -1643,13 +1658,13 @@ end; // sbFilterClick
 //
 // I/P       : Sender : TObject - The filter form.
 //
-//             ACriteria : TPDFFilterCriteria - Current editor values.
+//             ACriteria : TScoreFilterCriteria - Current editor values.
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.FilterPreview(Sender: TObject;
-  const ACriteria: TPDFFilterCriteria);
+procedure TfManageScores.FilterPreview(Sender: TObject;
+  const ACriteria: TScoreFilterCriteria);
 begin
   FFilterPreviewing := True;
   FPreviewCriteria := ACriteria;
@@ -1662,13 +1677,13 @@ end; // FilterPreview
 //
 // I/P       : Sender : TObject - The filter form.
 //
-//             ACriteria : TPDFFilterCriteria - Accepted values.
+//             ACriteria : TScoreFilterCriteria - Accepted values.
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.FilterAccepted(Sender: TObject;
-  const ACriteria: TPDFFilterCriteria);
+procedure TfManageScores.FilterAccepted(Sender: TObject;
+  const ACriteria: TScoreFilterCriteria);
 begin
   FFilterCriteria := ACriteria;
   FFilterEnabled := True;
@@ -1687,7 +1702,7 @@ end; // FilterAccepted
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManagePDFs.FilterCancelled(Sender: TObject);
+procedure TfManageScores.FilterCancelled(Sender: TObject);
 begin
   FFilterPreviewing := False;
   UpdateFilterButton;
@@ -1703,7 +1718,7 @@ end; // FilterCancelled
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.sgFilesCellClick(const Column: TColumn;
+procedure TfManageScores.sgFilesCellClick(const Column: TColumn;
   const Row: Integer);
 begin
   if exportingRecord and (Column = ccSelect) and
@@ -1729,7 +1744,7 @@ end;
 // O/P : None
 //
 //***************************************************************************
-procedure TfManagePDFs.sgFilesCellDblClick(const Column: TColumn;
+procedure TfManageScores.sgFilesCellDblClick(const Column: TColumn;
   const Row: Integer);
 var
   rootDir : String;
@@ -1775,7 +1790,7 @@ end; // sgFilesCellDblClick
 //  O/P       :
 //
 //***************************************************************************
-procedure TfManagePDFs.sgFilesHeaderClick(Column: TColumn);
+procedure TfManageScores.sgFilesHeaderClick(Column: TColumn);
 begin
   if ((Column = scTitle) and (not editingRecord)) then
   begin
@@ -1795,7 +1810,7 @@ end;
 // O/P : None
 //
 //***************************************************************************
-procedure TfManagePDFs.bAcceptClick(Sender: TObject);
+procedure TfManageScores.bAcceptClick(Sender: TObject);
 var
   fileName : String;
   filePath : String;

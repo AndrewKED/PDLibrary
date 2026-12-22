@@ -1,4 +1,4 @@
-﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <PropertyGroup>
         <ProjectGuid>{71375976-B7CC-430A-89B2-D477324469C0}</ProjectGuid>
         <ProjectVersion>20.3</ProjectVersion>
@@ -163,7 +163,7 @@
         <DCC_Namespace>Winapi;System.Win;Data.Win;Datasnap.Win;Web.Win;Soap.Win;Xml.Win;Bde;$(DCC_Namespace)</DCC_Namespace>
         <BT_BuildType>Debug</BT_BuildType>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
-        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.13.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.13.0.0;Comments=</VerInfo_Keys>
+        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.17.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.17.0.0;Comments=</VerInfo_Keys>
         <VerInfo_Locale>1033</VerInfo_Locale>
         <Manifest_File>$(BDS)\bin\default_app.manifest</Manifest_File>
         <UWP_DelphiLogo44>$(BDS)\bin\Artwork\Windows\UWP\delphi_UwpDefault_44.png</UWP_DelphiLogo44>
@@ -171,14 +171,14 @@
         <VerInfo_AutoIncVersion>true</VerInfo_AutoIncVersion>
         <AppDPIAwarenessMode>none</AppDPIAwarenessMode>
         <Icon_MainIcon>PDLibrary_icon.ico</Icon_MainIcon>
-        <VerInfo_MinorVer>13</VerInfo_MinorVer>
+        <VerInfo_MinorVer>17</VerInfo_MinorVer>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Base_Win64)'!=''">
         <DCC_UsePackage>vclwinx;DataSnapServer;fmx;vclie;DbxCommonDriver;bindengine;IndyIPCommon;VCLRESTComponents;DBXMSSQLDriver;FireDACCommonODBC;emsclient;FMX_FlexCel_Components;appanalytics;IndyProtocols;vclx;dbxcds;vcledge;FmxTeeUI;FlexCel_Pdf;DBXFirebirdDriver;FireDACSqliteDriver;DbxClientDriver;soapmidas;TeeUI;dbexpress;inet;AsyncProDR;vcltouch;uniGUI29VCL;FMX_FlexCel_Core;FireDACDBXDriver;fmxdae;VCL_FlexCel_Core;CustomIPTransport;FireDACMSSQLDriver;uniGUI29;IndySystem;ibxbindings;cfs.GCharts.uniGUI.Athens;vclFireDAC;FlexCel_Render;FireDACCommon;DataSnapServerMidas;FireDACODBCDriver;emsserverresource;IcsFmxNewRun;bindcompdbx;rtl;FireDACMySQLDriver;VCL_FlexCel_Components;DBXSqliteDriver;IcsCommonNewRun;DBXSybaseASEDriver;vclimg;DataSnapFireDAC;inetdbxpress;FireDAC;xmlrtl;ibxpress;dsnap;dclAbsDBd29;FireDACDb2Driver;DBXOracleDriver;DBXInformixDriver;vclib;fmxobj;bindcompvclsmp;DataSnapNativeClient;DatasnapConnectorsFreePascal;TMSFNCCorePkgDXE15;FMXTMSFNCCorePkgDXE15;emshosting;FireDACCommonDriver;IndyIPClient;bindcompvclwinx;emsedge;bindcompfmx;uSynEdit_R2025;inetdb;ibmonitor;FireDACASADriver;VCLTeeGrid;Tee;vclactnband;fmxFireDAC;FireDACInfxDriver;DBXMySQLDriver;VclSmp;DataSnapCommon;fmxase;DBXOdbcDriver;dbrtl;uniGUI29m;FireDACOracleDriver;TeeDB;FlexCel_XlsAdapter;FireDACMSAccDriver;FMXTeeGrid;DataSnapIndy10ServerTransport;DataSnapConnectors;FMXTMSFNCMapsPkgDXE15;vcldsnap;DBXInterBaseDriver;FireDACMongoDBDriver;FireDACTDataDriver;Skia.Package.VCL;vcldb;FlexCel_Core;bindcomp;vclAbsDBd29;inetstn;IndyCore;RESTBackendComponents;FireDACADSDriver;RESTComponents;uIndy29;IndyIPServer;vcl;dsnapxml;adortl;dsnapcon;DataSnapClient;DataSnapProviderClient;VCLTMSFNCMapsPkgDXE15;IcsVclNewRun;DBXDb2Driver;emsclientfiredac;FireDACPgDriver;FireDACDSDriver;tethering;uniTools29;bindcompvcl;CloudService;DBXSybaseASADriver;FMXTee;VCLTMSFNCCorePkgDXE15;soaprtl;soapserver;FireDACIBDriver;$(DCC_UsePackage)</DCC_UsePackage>
         <DCC_Namespace>Winapi;System.Win;Data.Win;Datasnap.Win;Web.Win;Soap.Win;Xml.Win;$(DCC_Namespace)</DCC_Namespace>
         <BT_BuildType>Debug</BT_BuildType>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
-        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.13.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.13.0.0;Comments=</VerInfo_Keys>
+        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.17.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.17.0.0;Comments=</VerInfo_Keys>
         <VerInfo_Locale>1033</VerInfo_Locale>
         <Manifest_File>$(BDS)\bin\default_app.manifest</Manifest_File>
         <UWP_DelphiLogo44>$(BDS)\bin\Artwork\Windows\UWP\delphi_UwpDefault_44.png</UWP_DelphiLogo44>
@@ -201,9 +201,9 @@
         <VerInfo_Locale>1033</VerInfo_Locale>
         <Icon_MainIcon>PDLibrary_icon.ico</Icon_MainIcon>
         <VerInfo_AutoIncVersion>true</VerInfo_AutoIncVersion>
-        <VerInfo_Build>18</VerInfo_Build>
-        <VerInfo_Keys>CompanyName=;FileDescription=PDLibrary;FileVersion=1.13.0.18;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.PDLibrary;ProductName=PDLibrary;ProductVersion=1.13.0.13;Comments=</VerInfo_Keys>
-        <VerInfo_MinorVer>13</VerInfo_MinorVer>
+        <VerInfo_Build>49</VerInfo_Build>
+        <VerInfo_Keys>CompanyName=;FileDescription=PDLibrary;FileVersion=1.17.0.49;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.PDLibrary;ProductName=PDLibrary;ProductVersion=1.17.0.49;Comments=</VerInfo_Keys>
+        <VerInfo_MinorVer>17</VerInfo_MinorVer>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_1_Win64)'!=''">
         <AppDPIAwarenessMode>PerMonitorV2</AppDPIAwarenessMode>
@@ -216,12 +216,12 @@
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win32)'!=''">
         <AppDPIAwarenessMode>PerMonitorV2</AppDPIAwarenessMode>
-        <VerInfo_Build>124</VerInfo_Build>
-        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.13.0.124;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.13.0.117;Comments=</VerInfo_Keys>
+        <VerInfo_Build>148</VerInfo_Build>
+        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.17.0.148;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.17.0.148;Comments=</VerInfo_Keys>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <VerInfo_AutoIncVersion>true</VerInfo_AutoIncVersion>
         <VerInfo_Locale>1033</VerInfo_Locale>
-        <VerInfo_MinorVer>13</VerInfo_MinorVer>
+        <VerInfo_MinorVer>17</VerInfo_MinorVer>
         <Icon_MainIcon>PDLibrary_icon.ico</Icon_MainIcon>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win64)'!=''">
@@ -237,7 +237,7 @@
         <DCCReference Include="Source\Menu.Form.pas">
             <Form>fMenu</Form>
         </DCCReference>
-        <DCCReference Include="Source\Pdf.PageTurn.Touch.pas"/>
+        <DCCReference Include="Source\Score.PageTurn.Touch.pas"/>
         <DCCReference Include="E:\DC12\DX.Pdfium4D\src\DX.Pdf.API.pas"/>
         <DCCReference Include="E:\DC12\DX.Pdfium4D\src\DX.Pdf.Document.pas"/>
         <DCCReference Include="E:\DC12\DX.Pdfium4D\src\DX.Pdf.Viewer.Core.pas"/>
@@ -266,9 +266,8 @@
         </DCCReference>
         <DCCReference Include="..\..\DUnits12\App_Ops.pas"/>
         <DCCReference Include="source\Footswitch.Serial.pas"/>
-        <DCCReference Include="source\PDFAudioLinking.Form.pas">
-            <Form>fPDFAudioLinking</Form>
-            <FormType>fmx</FormType>
+        <DCCReference Include="source\ScoreAudioLinking.Form.pas">
+            <Form>fScoreAudioLinking</Form>
         </DCCReference>
         <DCCReference Include="source\SetEdit.Form.pas">
             <Form>fSetEdit</Form>
@@ -278,7 +277,8 @@
             <FormType>fmx</FormType>
         </DCCReference>
         <DCCReference Include="source\Score.Annotations.pas"/>
-        <DCCReference Include="source\Pdf.Markup.Overlay.pas"/>
+        <DCCReference Include="source\Score.Markup.Overlay.pas"/>
+        <DCCReference Include="source\Score.InkPreview.pas"/>
         <DCCReference Include="source\TextAnnotation.Form.pas">
             <Form>fTextAnnotation</Form>
             <FormType>fmx</FormType>
@@ -292,21 +292,19 @@
         <DCCReference Include="source\NameSearch.Form.pas">
             <Form>fNameSearch</Form>
         </DCCReference>
-        <DCCReference Include="source\PDFFilter.Form.pas">
-            <Form>fPDFFilter</Form>
-            <FormType>fmx</FormType>
+        <DCCReference Include="source\ScoreFilter.Form.pas">
+            <Form>fScoreFilter</Form>
         </DCCReference>
         <DCCReference Include="..\..\DUnits12\Character_Ops.pas"/>
         <DCCReference Include="source\SelectPDFs.Form.pas">
             <Form>fSelectPDF</Form>
             <FormType>fmx</FormType>
         </DCCReference>
-        <DCCReference Include="source\PdfPreview.Form.pas">
-            <Form>fPdfPreview</Form>
+        <DCCReference Include="source\ScorePreview.Form.pas">
+            <Form>fScorePreview</Form>
         </DCCReference>
-        <DCCReference Include="source\ManagePDFs.Form.pas">
-            <Form>fManagePDFs</Form>
-            <FormType>fmx</FormType>
+        <DCCReference Include="source\ManageScores.Form.pas">
+            <Form>fManageScores</Form>
         </DCCReference>
         <DCCReference Include="source\ManageAudio.Form.pas">
             <Form>fManageAudio</Form>
@@ -321,8 +319,14 @@
         <DCCReference Include="source\Metronome.Transport.pas"/>
         <DCCReference Include="source\Migrations.pas"/>
         <DCCReference Include="..\..\DUnits12\DBMigration_Ops.pas"/>
-        <DCCReference Include="source\Export.Select.pas"/>
-        <DCCReference Include="source\Export.Package.pas"/>
+        <DCCReference Include="source\Pdl.Select.pas"/>
+        <DCCReference Include="source\Pdl.Package.pas"/>
+        <DCCReference Include="source\Pdl.Importer.pas"/>
+        <DCCReference Include="source\Import.Prompt.pas"/>
+        <DCCReference Include="source\Import.Form.pas">
+            <Form>fImport</Form>
+            <FormType>fmx</FormType>
+        </DCCReference>
         <RcItem Include="Font Awesome 6 Pro-Solid-900.otf">
             <ContainerId>ResourceItem</ContainerId>
             <ResourceType>RCDATA</ResourceType>

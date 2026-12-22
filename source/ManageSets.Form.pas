@@ -16,7 +16,7 @@ uses
   FMX.DialogService.Sync, FMX.StdCtrls, FMX.Edit, FMX.Controls.Presentation,
   FMX.Layouts, System.Rtti, FMX.Grid.Style, FMX.Grid, FMX.ScrollBox,
   FMX.Memo.Types, FMX.Memo, FMX.ListBox,
-  Export.Select;
+  Pdl.Select;
 
 type
   TfManageSets = class(TForm)
@@ -150,8 +150,8 @@ uses
   FireDAC.Comp.Client, FireDAC.Stan.Param,
   FMX.Grid_Ops,
   Constants, Configuration, Data,
-  SetEdit.Form, SelectPDFs.Form, PdfPreview.Form, NameSearch.Form,
-  Export.Package;
+  SetEdit.Form, SelectPDFs.Form, ScorePreview.Form, NameSearch.Form,
+  Pdl.Package;
 
 type
   TOpenControl = class(TControl);
@@ -706,6 +706,10 @@ begin
   bMoveDown.Visible := not exporting;
   bRemovePDF.Visible := not exporting;
   bPreviewPDF.Visible := True;
+  ArrangeLeftControls([bView, bAdd, bEdit, bDelete, bSearch, sbFilter,
+    bExport]);
+  ArrangeLeftControls([bPreviewPDF, bAddPDF, bMoveUp, bMoveDown,
+    bRemovePDF]);
 
   pSetOptions.Visible := True;
   pEdit.Visible := exporting;
@@ -828,7 +832,8 @@ end; // CurrentExportTitle
 
 //***************************************************************************
 //
-// OPERATION : Save the ticked sets to a new .pdl package.
+// OPERATION : Save the ticked sets to a new .pdl package, or add them to an
+//             existing one.
 //
 // I/P       : None
 //
@@ -838,6 +843,7 @@ end; // CurrentExportTitle
 procedure TfManageSets.AcceptExport;
 var
   fileName: string;
+  addToExisting: Boolean;
 
 begin
   if (FExportIds = nil) or (FExportIds.Count = 0) then
@@ -846,14 +852,18 @@ begin
     Exit;
   end; // if
 
-  if not ChooseNewPdlFile(Self, SuggestedPdlName(CurrentExportTitle),
-    fileName) then
+  if not ChoosePdlFile(Self, SuggestedPdlName(CurrentExportTitle),
+    fileName, addToExisting) then
   begin
     Exit;
   end; // if
 
   try
-    WriteExportPackage(fileName, ekSets, FExportIds.ToArray);
+    if not WriteExportPackage(fileName, ekSets, FExportIds.ToArray,
+      addToExisting, ConfirmPackageReplace) then
+    begin
+      Exit;
+    end; // if
   except
     on E: Exception do
     begin
@@ -863,7 +873,14 @@ begin
     end; // on
   end; // try
 
-  FMX.Dialogs.ShowMessage('Exported to ' + fileName);
+  if addToExisting then
+  begin
+    FMX.Dialogs.ShowMessage('Added to ' + fileName);
+  end // if
+  else
+  begin
+    FMX.Dialogs.ShowMessage('Exported to ' + fileName);
+  end; // else
   SetExporting(False);
 end; // AcceptExport
 
@@ -1196,8 +1213,8 @@ begin
   DataModule1.query.Close;
   DataModule1.query.Params.Clear;
   DataModule1.connection.ExecSQL(
-    'INSERT INTO sets (name, notes) VALUES (:pName, :pNotes)',
-    [setName, setNotes]);
+    'INSERT INTO sets (name, notes, guid) VALUES (:pName, :pNotes, :pGuid)',
+    [setName, setNotes, TGUID.NewGuid.ToString]);
   newId := Int64(DataModule1.connection.GetLastAutoGenValue(''));
   LoadSets(newId);
 end; // bAddClick
@@ -1646,7 +1663,7 @@ var
   rootDir: string;
   storedPath: string;
   fullPath: string;
-  dlg: TfPdfPreview;
+  dlg: TfScorePreview;
 
 begin
   row := sgPDFs.Selected;
@@ -1700,7 +1717,7 @@ begin
     Exit;
   end; // if
 
-  dlg := TfPdfPreview.Create(Self);
+  dlg := TfScorePreview.Create(Self);
   try
     dlg.Execute(fullPath);
   finally

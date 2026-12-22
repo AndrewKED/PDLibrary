@@ -8,7 +8,7 @@ uses
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
   FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, System.Rtti, FMX.Grid.Style,
   FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox,
-  Export.Select;
+  Pdl.Select;
 
 type
   TfManageAudio = class(TForm)
@@ -132,7 +132,7 @@ uses
 {$ENDIF}
   FireDAC.Stan.Param,
   Constants, Configuration, Data, PlayAudio.Form, NameSearch.Form,
-  Export.Package,
+  Pdl.Package,
   Hash_Ops, FMX.Grid_Ops, Str_Ops;
 
 {$R *.fmx}
@@ -286,6 +286,8 @@ begin
   bExport.Visible := not exporting;
   bSearch.Visible := True;
   sbFilter.Visible := True;
+  ArrangeLeftControls([bListen, bAdd, bEdit, bDelete, bSearch, sbFilter,
+    bExport]);
 
   pOptions.Visible := True;
   pEdit.Visible := exporting;
@@ -406,7 +408,8 @@ end; // CurrentExportTitle
 
 //***************************************************************************
 //
-// OPERATION : Save the ticked audio files to a new .pdl package.
+// OPERATION : Save the ticked audio files to a new .pdl package, or add
+//             them to an existing one.
 //
 // I/P       : None
 //
@@ -416,6 +419,7 @@ end; // CurrentExportTitle
 procedure TfManageAudio.AcceptExport;
 var
   fileName: string;
+  addToExisting: Boolean;
 
 begin
   if (FExportIds = nil) or (FExportIds.Count = 0) then
@@ -424,14 +428,18 @@ begin
     Exit;
   end; // if
 
-  if not ChooseNewPdlFile(Self, SuggestedPdlName(CurrentExportTitle),
-    fileName) then
+  if not ChoosePdlFile(Self, SuggestedPdlName(CurrentExportTitle),
+    fileName, addToExisting) then
   begin
     Exit;
   end; // if
 
   try
-    WriteExportPackage(fileName, ekAudio, FExportIds.ToArray);
+    if not WriteExportPackage(fileName, ekAudio, FExportIds.ToArray,
+      addToExisting, ConfirmPackageReplace) then
+    begin
+      Exit;
+    end; // if
   except
     on E: Exception do
     begin
@@ -441,7 +449,14 @@ begin
     end; // on
   end; // try
 
-  FMX.Dialogs.ShowMessage('Exported to ' + fileName);
+  if addToExisting then
+  begin
+    FMX.Dialogs.ShowMessage('Added to ' + fileName);
+  end // if
+  else
+  begin
+    FMX.Dialogs.ShowMessage('Exported to ' + fileName);
+  end; // else
   SetExporting(False);
 end; // AcceptExport
 

@@ -11,7 +11,7 @@ uses
   FMX.Dialogs,
   Main.Form in 'Source\Main.Form.pas' {fMain},
   Menu.Form in 'Source\Menu.Form.pas' {fMenu},
-  Pdf.PageTurn.Touch in 'Source\Pdf.PageTurn.Touch.pas',
+  Score.PageTurn.Touch in 'Source\Score.PageTurn.Touch.pas',
   DX.Pdf.API in 'E:\DC12\DX.Pdfium4D\src\DX.Pdf.API.pas',
   DX.Pdf.Document in 'E:\DC12\DX.Pdfium4D\src\DX.Pdf.Document.pas',
   DX.Pdf.Viewer.Core in 'E:\DC12\DX.Pdfium4D\src\DX.Pdf.Viewer.Core.pas',
@@ -31,20 +31,21 @@ uses
   About.Form in 'source\About.Form.pas' {fAbout},
   App_Ops in '..\..\DUnits12\App_Ops.pas',
   Footswitch.Serial in 'source\Footswitch.Serial.pas',
-  PDFAudioLinking.Form in 'source\PDFAudioLinking.Form.pas' {fPDFAudioLinking},
+  ScoreAudioLinking.Form in 'source\ScoreAudioLinking.Form.pas' {fScoreAudioLinking},
   SetEdit.Form in 'source\SetEdit.Form.pas' {fSetEdit},
   PlayAudio.Form in 'source\PlayAudio.Form.pas' {fPlayAudio},
   Score.Annotations in 'source\Score.Annotations.pas',
-  Pdf.Markup.Overlay in 'source\Pdf.Markup.Overlay.pas',
+  Score.Markup.Overlay in 'source\Score.Markup.Overlay.pas',
+  Score.InkPreview in 'source\Score.InkPreview.pas',
   TextAnnotation.Form in 'source\TextAnnotation.Form.pas' {fTextAnnotation},
   Opacity.Form in 'source\Opacity.Form.pas' {fOpacity},
   Colour.Form in 'source\Colour.Form.pas' {fColour},
   NameSearch.Form in 'source\NameSearch.Form.pas' {fNameSearch},
-  PDFFilter.Form in 'source\PDFFilter.Form.pas' {fPDFFilter},
+  ScoreFilter.Form in 'source\ScoreFilter.Form.pas' {fScoreFilter},
   Character_Ops in '..\..\DUnits12\Character_Ops.pas',
   SelectPDFs.Form in 'source\SelectPDFs.Form.pas' {fSelectPDF},
-  PdfPreview.Form in 'source\PdfPreview.Form.pas' {fPdfPreview},
-  ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs},
+  ScorePreview.Form in 'source\ScorePreview.Form.pas' {fScorePreview},
+  ManageScores.Form in 'source\ManageScores.Form.pas' {fManageScores},
   ManageAudio.Form in 'source\ManageAudio.Form.pas' {fManageAudio},
   ManageSets.Form in 'source\ManageSets.Form.pas' {fManageSets},
   Form.Nested in 'source\Form.Nested.pas',
@@ -52,8 +53,11 @@ uses
   Metronome.Transport in 'source\Metronome.Transport.pas',
   Migrations in 'source\Migrations.pas',
   DBMigration_Ops in '..\..\DUnits12\DBMigration_Ops.pas',
-  Export.Select in 'source\Export.Select.pas',
-  Export.Package in 'source\Export.Package.pas';
+  Pdl.Select in 'source\Pdl.Select.pas',
+  Pdl.Package in 'source\Pdl.Package.pas',
+  Pdl.Importer in 'source\Pdl.Importer.pas',
+  Import.Prompt in 'source\Import.Prompt.pas',
+  Import.Form in 'source\Import.Form.pas' {fImport};
 
 {$R *.res}
 var
@@ -86,8 +90,8 @@ visible.
     Application.CreateForm(TfMain, fMain);
   Application.CreateForm(TDataModule1, DataModule1);
   Application.CreateForm(TfTextAnnotation, fTextAnnotation);
-  Application.CreateForm(TfPDFFilter, fPDFFilter);
-  Application.CreateForm(TfManagePDFs, fManagePDFs);
+  Application.CreateForm(TfScoreFilter, fScoreFilter);
+  Application.CreateForm(TfManageScores, fManageScores);
   Application.CreateForm(TfManageAudio, fManageAudio);
   Application.CreateForm(TfManageSets, fManageSets);
   Application.Run;

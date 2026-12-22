@@ -1,4 +1,4 @@
-object fPdfPreview: TfPdfPreview
+object fScorePreview: TfScorePreview
   Left = 0
   Top = 0
   BorderIcons = [biSystemMenu]

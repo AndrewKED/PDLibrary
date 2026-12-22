@@ -17,28 +17,77 @@ object fMain: TfMain
   DesignerMasterStyle = 0
   object StatusBar: TStatusBar
     Position.Y = 611.000000000000000000
-    ShowSizeGrip = True
+    ShowSizeGrip = False
     Size.Width = 800.000000000000000000
     Size.Height = 22.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 0
-    object StatusLabel: TLabel
-      Align = Client
+    object StatusSet: TLabel
+      Align = Left
       StyledSettings = [Family, Style, FontColor]
-      Margins.Left = 8.000000000000000000
+      Margins.Left = 10.000000000000000000
       Margins.Top = 2.000000000000000000
-      Margins.Right = 8.000000000000000000
+      Margins.Right = 28.000000000000000000
       Margins.Bottom = 2.000000000000000000
-      Size.Width = 784.000000000000000000
+      Size.Width = 240.000000000000000000
       Size.Height = 18.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 11.000000000000000000
-      Text = 'No document loaded'
+      TextSettings.WordWrap = False
+      Visible = False
       TabOrder = 0
+    end
+    object StatusFile: TLabel
+      Align = Left
+      StyledSettings = [Family, Style, FontColor]
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 2.000000000000000000
+      Margins.Right = 28.000000000000000000
+      Margins.Bottom = 2.000000000000000000
+      Position.X = 10.000000000000000000
+      Position.Y = 2.000000000000000000
+      Size.Width = 140.000000000000000000
+      Size.Height = 18.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.WordWrap = False
+      Text = 'No document loaded'
+      TabOrder = 1
+    end
+    object StatusPage: TLabel
+      Align = Left
+      StyledSettings = [Family, Style, FontColor]
+      Margins.Top = 2.000000000000000000
+      Margins.Right = 28.000000000000000000
+      Margins.Bottom = 2.000000000000000000
+      Size.Width = 70.000000000000000000
+      Size.Height = 18.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.WordWrap = False
+      Visible = False
+      TabOrder = 2
+    end
+    object StatusFootswitch: TLabel
+      Align = Right
+      StyledSettings = [Family, Style, FontColor]
+      Margins.Top = 2.000000000000000000
+      Margins.Right = 16.000000000000000000
+      Margins.Bottom = 2.000000000000000000
+      Position.X = 624.000000000000000000
+      Position.Y = 2.000000000000000000
+      Size.Width = 160.000000000000000000
+      Size.Height = 18.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.WordWrap = False
+      Text = 'Footswitch: searching...'
+      TabOrder = 3
     end
   end
   object bOpenLeftMenu: TButton
     StyledSettings = [Style, FontColor]
+    Hint = 'Main menu'
     Position.X = 5.000000000000000000
     Position.Y = 5.000000000000000000
     Size.Width = 40.000000000000000000
@@ -56,10 +105,6 @@ object fMain: TfMain
     Title = 'Open PDF File'
     Left = 145
     Top = 85
-  end
-  object timEvents: TTimer
-    Left = 465
-    Top = 155
   end
   object MediaPlayer1: TMediaPlayer
     Left = 315
@@ -116,42 +161,19 @@ object fMain: TfMain
       object sbColour: TButton
         Align = Left
         StyledSettings = [Style]
-        Hint = 'Colour'
+        Hint = 'Colour and opacity'
         Margins.Top = 3.000000000000000000
-        Margins.Right = 20.000000000000000000
+        Margins.Right = 40.000000000000000000
         Margins.Bottom = 3.000000000000000000
         Position.Y = 3.000000000000000000
-        Size.Width = 30.000000000000000000
+        Size.Width = 112.000000000000000000
         Size.Height = 30.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 0
-        Text = #61640
-        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-        TextSettings.Font.Size = 18.000000000000000000
         TextSettings.Trimming = None
         ParentShowHint = False
         ShowHint = True
         OnClick = sbColourClick
-      end
-      object sbOpacity: TButton
-        Align = Left
-        StyledSettings = [Style]
-        Hint = 'Opacity'
-        Margins.Top = 3.000000000000000000
-        Margins.Right = 40.000000000000000000
-        Margins.Bottom = 3.000000000000000000
-        Position.X = 50.000000000000000000
-        Position.Y = 3.000000000000000000
-        Size.Width = 30.000000000000000000
-        Size.Height = 30.000000000000000000
-        Size.PlatformDefault = False
-        TabOrder = 1
-        Text = #63695
-        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-        TextSettings.Trimming = None
-        ParentShowHint = False
-        ShowHint = True
-        OnClick = sbOpacityClick
       end
       object sbPen: TSpeedButton
         StaysPressed = True
@@ -161,7 +183,7 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 20.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 120.000000000000000000
+        Position.X = 152.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
@@ -179,7 +201,7 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 20.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 170.000000000000000000
+        Position.X = 202.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
@@ -197,7 +219,7 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 20.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 220.000000000000000000
+        Position.X = 252.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
@@ -215,7 +237,7 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 20.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 270.000000000000000000
+        Position.X = 302.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
@@ -233,7 +255,7 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 40.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 320.000000000000000000
+        Position.X = 352.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
@@ -250,7 +272,7 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 20.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 390.000000000000000000
+        Position.X = 422.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
@@ -270,7 +292,7 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 40.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 440.000000000000000000
+        Position.X = 472.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
@@ -289,7 +311,7 @@ object fMain: TfMain
         Hint = 'Delete all'
         Margins.Top = 3.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 510.000000000000000000
+        Position.X = 542.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
@@ -307,6 +329,7 @@ object fMain: TfMain
   object bOpenRightMenu: TButton
     Anchors = [akTop, akRight]
     StyledSettings = [Style, FontColor]
+    Hint = 'Score menu'
     Position.X = 755.000000000000000000
     Position.Y = 5.000000000000000000
     Size.Width = 40.000000000000000000
@@ -326,7 +349,7 @@ object fMain: TfMain
     Size.Height = 486.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 15
-    object bPDFs: TButton
+    object bScores: TButton
       StyledSettings = [Style, FontColor]
       Hint = 'Scores'
       Position.X = 10.000000000000000000
@@ -341,7 +364,7 @@ object fMain: TfMain
       TextSettings.Trimming = None
       ParentShowHint = False
       ShowHint = True
-      OnClick = bPDFsClick
+      OnClick = bScoresClick
     end
     object bSets: TButton
       StyledSettings = [Style, FontColor]
@@ -435,7 +458,7 @@ object fMain: TfMain
       TextSettings.Font.Size = 16.000000000000000000
       Text = 'Scores'
       TabOrder = 13
-      OnClick = bPDFsClick
+      OnClick = bScoresClick
     end
     object Label2: TLabel
       StyledSettings = [Family, Style, FontColor]
@@ -845,16 +868,32 @@ object fMain: TfMain
       Margins.Bottom = 3.000000000000000000
       Position.X = 10.000000000000000000
       Position.Y = 3.000000000000000000
-      Size.Width = 240.000000000000000000
+      Size.Width = 45.000000000000000000
       Size.Height = 30.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 14.000000000000000000
       Text = 'Audio'
       TabOrder = 1
     end
+    object cbAudio: TComboBox
+      Align = Left
+      Hint = 'Audio file to play'
+      Margins.Left = 5.000000000000000000
+      Margins.Top = 7.000000000000000000
+      Margins.Bottom = 7.000000000000000000
+      Position.X = 60.000000000000000000
+      Position.Y = 7.000000000000000000
+      Size.Width = 190.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 2
+      ParentShowHint = False
+      ShowHint = True
+      OnChange = cbAudioChange
+    end
     object lAudioTools: TLayout
       Align = Center
-      Size.Width = 565.000000000000000000
+      Size.Width = 615.000000000000000000
       Size.Height = 36.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 0
@@ -865,11 +904,12 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 20.000000000000000000
         Margins.Bottom = 3.000000000000000000
+        Position.X = 50.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 0
+        TabOrder = 1
         Text = #61515
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Trimming = None
@@ -883,12 +923,12 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 20.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 50.000000000000000000
+        Position.X = 100.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 1
+        TabOrder = 2
         Text = #61517
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.FontColor = claDarkred
@@ -903,12 +943,12 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 20.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 100.000000000000000000
+        Position.X = 150.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 2
+        TabOrder = 3
         Text = #61512
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Trimming = None
@@ -923,7 +963,7 @@ object fMain: TfMain
         Margins.Top = 3.000000000000000000
         Margins.Right = 25.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 150.000000000000000000
+        Position.X = 200.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 30.000000000000000000
         Size.Height = 30.000000000000000000
@@ -941,19 +981,19 @@ object fMain: TfMain
         Margins.Top = 8.000000000000000000
         Margins.Right = 15.000000000000000000
         Margins.Bottom = 8.000000000000000000
-        Position.X = 205.000000000000000000
+        Position.X = 255.000000000000000000
         Position.Y = 8.000000000000000000
         Size.Width = 255.000000000000000000
         Size.Height = 19.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 4
+        TabOrder = 5
       end
       object lAudioTime: TLabel
         Align = Left
         StyledSettings = [Family, Style, FontColor]
         Margins.Top = 3.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 475.000000000000000000
+        Position.X = 525.000000000000000000
         Position.Y = 3.000000000000000000
         Size.Width = 90.000000000000000000
         Size.Height = 30.000000000000000000
@@ -961,9 +1001,31 @@ object fMain: TfMain
         TextSettings.Font.Size = 14.000000000000000000
         TextSettings.HorzAlign = Trailing
         Text = '0:00 / 0:00'
-        TabOrder = 5
+        TabOrder = 6
+      end
+      object bAudioInfo: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Audio details'
+        Margins.Top = 3.000000000000000000
+        Margins.Right = 20.000000000000000000
+        Margins.Bottom = 3.000000000000000000
+        Position.Y = 3.000000000000000000
+        Size.Width = 30.000000000000000000
+        Size.Height = 30.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 0
+        Text = #61530
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
       end
     end
+  end
+  object timEvents: TTimer
+    Left = 465
+    Top = 155
   end
   object cpDrv: TCommPortDriver
     Port = pnCustom

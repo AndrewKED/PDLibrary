@@ -22,9 +22,10 @@ uses
   FMX.DialogService.Sync,
   DX.Pdf.Viewer.FMX,
   DX.Pdf.Document,
-  Pdf.PageTurn.Touch,
-  Pdf.Markup.Overlay,
+  Score.PageTurn.Touch,
+  Score.Markup.Overlay,
   Score.Annotations,
+  Score.InkPreview,
   Footswitch.Serial, Audio.Transport, Metronome.Transport;
 
 type
@@ -39,11 +40,13 @@ type
 
   TfMain = class(TForm)
     StatusBar: TStatusBar;
-    StatusLabel: TLabel;
+    StatusSet: TLabel;
+    StatusFile: TLabel;
+    StatusPage: TLabel;
+    StatusFootswitch: TLabel;
     bOpenLeftMenu: TButton;
     OpenDialog: TOpenDialog;
     cpDrv: TCommPortDriver;
-    timEvents: TTimer;
     MediaPlayer1: TMediaPlayer;
     tbAnnotations: TToolBar;
     bCloseAnnotations: TButton;
@@ -57,9 +60,8 @@ type
     sbMove: TSpeedButton;
     sbShape: TSpeedButton;
     sbColour: TButton;
-    sbOpacity: TButton;
     pLeftMenu: TPanel;
-    bPDFs: TButton;
+    bScores: TButton;
     bSets: TButton;
     bSettings: TButton;
     bAbout: TButton;
@@ -103,6 +105,9 @@ type
     lMetroTempo: TLabel;
     bImport: TButton;
     Label11: TLabel;
+    bAudioInfo: TButton;
+    cbAudio: TComboBox;
+    timEvents: TTimer;
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
@@ -120,8 +125,7 @@ type
     procedure sbMoveClick(Sender: TObject);
     procedure sbShapeClick(Sender: TObject);
     procedure sbColourClick(Sender: TObject);
-    procedure sbOpacityClick(Sender: TObject);
-    procedure bPDFsClick(Sender: TObject);
+    procedure bScoresClick(Sender: TObject);
     procedure bSetsClick(Sender: TObject);
     procedure bAudioClick(Sender: TObject);
     procedure bSettingsClick(Sender: TObject);
@@ -134,6 +138,7 @@ type
     procedure bClosePlayAudioClick(Sender: TObject);
     procedure bBWWClick(Sender: TObject);
     procedure bImportClick(Sender: TObject);
+    procedure cbAudioChange(Sender: TObject);
   private
     annotating : Boolean;
     FActiveToolbar: TToolbarKind;
@@ -141,13 +146,14 @@ type
     FMetronome: TMetronomeTransport;
     FPdfViewer: TPdfViewer;
     FCurrentPdfPath: string;
-    FPageTurn: TPdfPageTurnTouch;
+    FPageTurn: TScorePageTurnTouch;
     FFoot: TFootswitchSerial;
     FAnnotations: TScoreAnnotations;
-    FMarkupOverlay: TPdfMarkupOverlay;
+    FMarkupOverlay: TScoreMarkupOverlay;
     FScoreId: Int64;
     FAnnotationColour: TAlphaColor;
     FOpacityLevel: Integer;
+    FInkPreview: TMarkupInkPreview;
     FSetId: Int64;
     FSetName: string;
     FSetItems: TArray<TSetSessionItem>;
@@ -156,6 +162,13 @@ type
     FLoadingPdf: Boolean;
     FKeepAudioToolbar: Boolean;
     FKeepAnnotatingToolbar: Boolean;
+    // audio.id for each cbAudio item; item 0 is "-- Default --" (id -1)
+    FAudioIds: TArray<Int64>;
+    FDefaultAudioIndex: Integer;
+    FLoadedAudioIndex: Integer;
+    FFillingAudio: Boolean;
+    FSizingAudioCombo: Boolean;
+    procedure SizeAudioCombo(Sender: TObject);
     procedure SetAnnotating;
     procedure ShowToolbar(const AKind: TToolbarKind);
     procedure UpdateToolbarVisibility;
@@ -163,8 +176,11 @@ type
     procedure HideRightMenu;
     function CurrentScoreId: Int64;
     function LinkedAudioCount: Integer;
-    function ResolveDefaultAudio(out APath: string;
-      out ATitle: string; const ASilent: Boolean = False): Boolean;
+    function FillAudioChoices(const ASilent: Boolean): Boolean;
+    function AudioFullPath(const AStoredPath: string): string;
+    function LoadSelectedAudio(const ASilent: Boolean): Boolean;
+    procedure RememberAudioChoice(const AAudioId: Int64);
+    procedure AudioInformation(Sender: TObject);
     procedure SwitchAudioToCurrentPdf(const AAutoPlay: Boolean);
     procedure UpdatePlayAudioButton;
     procedure CreatePdfViewer;
@@ -179,18 +195,17 @@ type
     procedure ApplyAnnotationColour(AColor: TAlphaColor);
     function CurrentOpacityAlpha: Byte;
     procedure SetupColourButton;
-    procedure SetupOpacityButton;
     procedure UpdateColourButton;
-    procedure UpdateOpacityButton;
     procedure LoadAnnotationSettings;
     procedure SaveAnnotationSettings;
     procedure ApplyAnnotationToolButtons;
+    procedure FitStatusLabel(ALabel: TLabel);
     procedure UpdateStatusBar;
     procedure OnPdfViewerPageChanged(Sender: TObject);
     procedure OpenSettings;
     procedure AboutInfo;
     procedure ShowStartupAbout;
-    procedure ManagePDFs;
+    procedure ManageScores;
     procedure ManageAudio;
     procedure ManageSets;
     procedure FootPedal(Sender: TObject; Pedal: TFootswitchPedal);
@@ -227,16 +242,21 @@ var
 implementation
 
 uses
-  System.IOUtils,
+  System.IOUtils, System.Variants,
+  FMX.TextLayout,
   Data.DB,
-  FireDAC.Stan.Param,
-  Configuration, Data,
+  FireDAC.Stan.Param, FireDAC.Comp.Client,
+  Configuration, Data, Pdl.Select, Import.Prompt,
   Settings.Form,
-  ManagePDFs.Form, ManageAudio.Form, ManageSets.Form,
-  About.Form, TextAnnotation.Form, Opacity.Form, Colour.Form,
+  ManageScores.Form, ManageAudio.Form, ManageSets.Form, Import.Form,
+  About.Form, TextAnnotation.Form, Colour.Form,
   Font_Ops, Form_Ops;
 
 {$R *.fmx}
+
+type
+  // Exposes TControl.Realign, which is protected.
+  TControlAccess = class(TControl);
 
 //***************************************************************************
 //
@@ -250,9 +270,9 @@ uses
 //***************************************************************************
 procedure TfMain.FormCreate(Sender: TObject);
 begin
-  Caption := 'KED PDF Viewer';
+  Caption := 'Pipes & Drums Library';
 
-//  LoadResourceFont('FA_6_PRO_SOLID');
+  LoadResourceFont('FA_6_PRO_SOLID');
 
   pLeftMenu.Visible := FALSE;
   pRightMenu.Visible := FALSE;
@@ -277,7 +297,14 @@ begin
   FFoot.Start;
 
   FAudio := TAudioTransport.Create(Self, MediaPlayer1, tbAudioPosition,
-    lAudioTime, bAudioPlayPause, bAudioStop, bAudioFromStart, sbAudioRepeat);
+    lAudioTime, bAudioInfo, bAudioPlayPause, bAudioStop, bAudioFromStart,
+    sbAudioRepeat);
+  FAudio.OnInformation := AudioInformation;
+  FDefaultAudioIndex := -1;
+  FLoadedAudioIndex := -1;
+  FFillingAudio := False;
+  FSizingAudioCombo := False;
+  tbPlayAudio.OnResized := SizeAudioCombo;
 
   FMetronome := TMetronomeTransport.Create(Self, bMetroPlay, bMetroStop,
     bMetroMinus, bMetroPlus, tbMetroTempo, lMetroTempo);
@@ -290,9 +317,9 @@ begin
   sbMove.GroupName := 'MarkupTools';
   sbShape.GroupName := 'MarkupTools';
   SetupColourButton;
-  SetupOpacityButton;
   LoadAnnotationSettings;
 
+  bOpenRightMenu.Visible := FALSE;
   annotating := FALSE;
   SetAnnotating;
 end; // FormCreate
@@ -327,7 +354,6 @@ begin
     begin
       ApplyAnnotationToolButtons;
       ApplyAnnotationColour(FAnnotationColour);
-      UpdateOpacityButton;
     end // if
     else
     begin
@@ -342,6 +368,69 @@ begin
   end; // if
   UpdateUndoRedoButtons;
 end; // SetAnnotating
+
+//***************************************************************************
+//
+// OPERATION : Stretch the audio combo box so that it ends CAudioComboGap
+//             pixels to the left of the audio transport controls
+//             (lAudioTools, which starts with the information button).
+//
+//             lAudioTools is centred in whatever room the combo box leaves,
+//             so its position depends on the combo box's width. The width is
+//             therefore found by measuring: realign, compare the gap, adjust
+//             and repeat until the gap is right.
+//
+// I/P       : Sender : TObject - Unused; allows use as the tool bar's
+//             OnResized handler.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.SizeAudioCombo(Sender: TObject);
+const
+  CAudioComboGap = 20;
+  CAudioComboMinWidth = 80;
+  CAudioComboMaxPasses = 12;
+
+var
+  pass: Integer;
+  gap: Single;
+  newWidth: Single;
+
+begin
+  if FSizingAudioCombo or (not tbPlayAudio.Visible) then
+  begin
+    Exit;
+  end; // if
+
+  FSizingAudioCombo := True;
+  try
+    for pass := 1 to CAudioComboMaxPasses do
+    begin
+      TControlAccess(tbPlayAudio).Realign;
+      gap := lAudioTools.Position.X -
+        (cbAudio.Position.X + cbAudio.Width + cbAudio.Margins.Right);
+      if Abs(gap - CAudioComboGap) < 0.5 then
+      begin
+        Break;
+      end; // if
+
+      newWidth := cbAudio.Width + gap - CAudioComboGap;
+      if newWidth < CAudioComboMinWidth then
+      begin
+        newWidth := CAudioComboMinWidth;
+      end; // if
+      if Abs(newWidth - cbAudio.Width) < 0.5 then
+      begin
+        Break;
+      end; // if
+
+      cbAudio.Width := newWidth;
+    end; // for
+  finally
+    FSizingAudioCombo := False;
+  end; // try
+end; // SizeAudioCombo
 
 //***************************************************************************
 //
@@ -361,9 +450,16 @@ begin
   tbAnnotations.Visible := FActiveToolbar = tkAnnotations;
   tbMetronome.Visible := FActiveToolbar = tkMetronome;
   tbPlayAudio.Visible := FActiveToolbar = tkPlayAudio;
+  if FActiveToolbar = tkPlayAudio then
+  begin
+    SizeAudioCombo(nil);
+  end; // if
 
   bOpenLeftMenu.Visible := FActiveToolbar = tkNone;
-  bOpenRightMenu.Visible := FActiveToolbar = tkNone;
+  // The right menu only offers things that act on a score (annotations,
+  // audio, metronome, BWW), so it is offered only while one is on screen.
+  bOpenRightMenu.Visible := (FActiveToolbar = tkNone) and
+    (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded;
   if FActiveToolbar <> tkNone then
   begin
     pLeftMenu.Visible := False;
@@ -395,6 +491,7 @@ begin
      (FAudio <> nil) then
   begin
     FAudio.Unload;
+    FLoadedAudioIndex := -1;
   end; // if
 
   if (FActiveToolbar = tkMetronome) and (AKind <> tkMetronome) and
@@ -518,22 +615,22 @@ end; // FormDestroy
 // O/P       : None
 //
 //***************************************************************************
-procedure TfMain.ManagePDFs;
+procedure TfMain.ManageScores;
 var
-  fManagePDFs : TfManagePDFs;
+  fManageScores : TfManageScores;
 
 begin
-  fManagePDFs := TfManagePDFs.Create(Self);
+  fManageScores := TfManageScores.Create(Self);
   try
-    if ((fManagePDFs.ShowModal = mrOk) and
-        (fManagePDFs.SelectedFilePath <> '')) then
+    if ((fManageScores.ShowModal = mrOk) and
+        (fManageScores.SelectedFilePath <> '')) then
     begin
-      OpenStandalonePdf(fManagePDFs.SelectedFilePath);
+      OpenStandalonePdf(fManageScores.SelectedFilePath);
     end; // if
   finally
-    FreeAndNil(fManagePDFs);
+    FreeAndNil(fManageScores);
   end; // try
-end; // ManagePDFs
+end; // ManageScores
 
 //***************************************************************************
 //
@@ -616,15 +713,6 @@ end;
 
 //***************************************************************************
 //
-//  OPERATION :
-//
-//  I/P       :
-//
-//  O/P       :
-//
-//***************************************************************************
-//***************************************************************************
-//
 // OPERATION : Show the About form as a startup splash for about 3 seconds.
 //
 // I/P       : None
@@ -643,6 +731,11 @@ begin
   finally
     FreeAndNil(fAbout);
   end; // try
+
+  if (progConfig.ReadString('Files', 'PDF Dir', '') = '') then
+  begin
+    OpenSettings;
+  end;
 end; // ShowStartupAbout
 
 //***************************************************************************
@@ -856,17 +949,35 @@ end; // bExitClick
 
 //***************************************************************************
 //
-//  OPERATION :
+// OPERATION : Choose a .pdl package and open the import form for it.
 //
-//  I/P       :
+// I/P       : Sender : TObject - The Import menu button.
 //
-//  O/P       :
+// O/P       : None
 //
 //***************************************************************************
 procedure TfMain.bImportClick(Sender: TObject);
+var
+  fileName: string;
+  importForm: TfImport;
+
 begin
-  //
-end;
+  HideLeftMenu;
+  if not ChooseOpenPdlFile(Self, fileName) then
+  begin
+    Exit;
+  end; // if
+
+  importForm := TfImport.Create(Self);
+  try
+    if importForm.LoadPackage(fileName) then
+    begin
+      importForm.ShowModal;
+    end; // if
+  finally
+    FreeAndNil(importForm);
+  end; // try
+end; // bImportClick
 
 //***************************************************************************
 //
@@ -970,41 +1081,117 @@ end; // HideRightMenu
 //  O/P       :
 //
 //***************************************************************************
-procedure TfMain.bPDFsClick(Sender: TObject);
+procedure TfMain.bScoresClick(Sender: TObject);
 begin
   HideLeftMenu;
-  ManagePDFs;
+  ManageScores;
 end; // bPDFsClick
 
 //***************************************************************************
 //
-//  OPERATION :
+// OPERATION : Open the play-audio tool bar for the score on screen, loaded
+//             with the audio last chosen for it (or its default audio).
 //
-//  I/P       :
+//             When the chosen file cannot be loaded but other audio is
+//             linked, the tool bar still opens so another can be chosen.
 //
-//  O/P       :
+// I/P       : Sender : TObject - The play-audio button.
+//
+// O/P       : None
 //
 //***************************************************************************
 procedure TfMain.bPlayAudioClick(Sender: TObject);
-var
-  audioPath: string;
-  audioTitle: string;
-
 begin
   HideRightMenu;
-  if not ResolveDefaultAudio(audioPath, audioTitle) then
+  if not FillAudioChoices(False) then
   begin
     Exit;
   end; // if
 
-  if not FAudio.LoadFile(audioPath) then
+  if (not LoadSelectedAudio(False)) and (Length(FAudioIds) <= 2) then
   begin
     Exit;
   end; // if
 
-  lAudioTitle.Text := 'Audio : ' + audioTitle;
   ShowToolbar(tkPlayAudio);
 end; // bPlayAudioClick
+
+//***************************************************************************
+//
+// OPERATION : Load the audio chosen in the combo box.
+//
+//             "-- Default --" moves the selection to the default audio and
+//             clears the remembered choice, so the score follows its default
+//             link from then on. Any other entry is remembered for the
+//             score. Playback carries on with the new file if it was playing.
+//
+// I/P       : Sender : TObject - The audio combo box.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.cbAudioChange(Sender: TObject);
+var
+  idx: Integer;
+  useDefault: Boolean;
+  wasPlaying: Boolean;
+
+begin
+  if FFillingAudio or (FAudio = nil) then
+  begin
+    Exit;
+  end; // if
+
+  idx := cbAudio.ItemIndex;
+  if (idx < 0) or (idx > High(FAudioIds)) then
+  begin
+    Exit;
+  end; // if
+
+  useDefault := idx = 0;
+  if useDefault then
+  begin
+    idx := FDefaultAudioIndex;
+    FFillingAudio := True;
+    try
+      cbAudio.ItemIndex := idx;
+    finally
+      FFillingAudio := False;
+    end; // try
+  end; // if
+
+  if idx <> FLoadedAudioIndex then
+  begin
+    wasPlaying := FAudio.IsPlaying;
+    if not LoadSelectedAudio(False) then
+    begin
+      if FLoadedAudioIndex > 0 then
+      begin
+        FFillingAudio := True;
+        try
+          cbAudio.ItemIndex := FLoadedAudioIndex;
+        finally
+          FFillingAudio := False;
+        end; // try
+      end; // if
+      Exit;
+    end; // if
+
+    if wasPlaying then
+    begin
+      FAudio.TogglePlayPause;
+    end; // if
+  end; // if
+
+  if useDefault then
+  begin
+    RememberAudioChoice(-1);
+  end // if
+  else
+  begin
+    RememberAudioChoice(FAudioIds[idx]);
+  end; // else
+end; // cbAudioChange
 
 //***************************************************************************
 //
@@ -1066,34 +1253,42 @@ end; // LinkedAudioCount
 
 //***************************************************************************
 //
-// OPERATION : Find the default linked audio file for the PDF on screen and
-//             resolve it to an absolute path.
+// OPERATION : Fill the audio combo box with the audio files linked to the
+//             PDF on screen, and select the one to play.
 //
-//             The file flagged as default is used; if none is flagged, the
-//             earliest link is used. Explains the problem to the user when
-//             nothing can be played, unless ASilent is set.
+//             Item 0 is "-- Default --"; the linked files follow, the
+//             default one first (the file flagged as default, or else the
+//             earliest link). The audio last chosen for the score is
+//             selected if it is still linked, otherwise the default. The
+//             combo box is only enabled when there is a choice to make.
+//             Explains the problem to the user when there is nothing to
+//             play, unless ASilent is set.
 //
 // I/P       : ASilent : Boolean - True to suppress the explanatory messages
 //             (used when switching audio automatically).
 //
-// O/P       : APath : string - Absolute audio path when Result is True.
-//
-//             ATitle : string - Audio title when Result is True.
-//
-//             Boolean - True when a playable audio file was found.
+// O/P       : Boolean - True when at least one linked audio file was found.
 //
 //***************************************************************************
-function TfMain.ResolveDefaultAudio(out APath: string;
-  out ATitle: string; const ASilent: Boolean): Boolean;
+function TfMain.FillAudioChoices(const ASilent: Boolean): Boolean;
 var
   scoreId: Int64;
-  storedPath: string;
-  rootDir: string;
+  lastId: Int64;
+  lastValue: Variant;
+  selectIndex: Integer;
+  i: Integer;
 
 begin
   Result := False;
-  APath := '';
-  ATitle := '';
+  FLoadedAudioIndex := -1;
+  FDefaultAudioIndex := -1;
+  SetLength(FAudioIds, 0);
+  FFillingAudio := True;
+  try
+    cbAudio.Items.Clear;
+  finally
+    FFillingAudio := False;
+  end; // try
 
   if (FPdfViewer = nil) or (not FPdfViewer.IsDocumentLoaded) then
   begin
@@ -1114,29 +1309,126 @@ begin
     Exit;
   end; // if
 
-  DataModule1.query.Close;
-  DataModule1.query.SQL.Text :=
-    'SELECT audio.title, audio.path FROM linking ' +
-    'JOIN audio ON audio.id = linking.idAudio ' +
-    'WHERE linking.idScore = :idScore ' +
-    'ORDER BY linking.defaultAudio DESC, linking.id LIMIT 1';
-  DataModule1.query.ParamByName('idScore').AsLargeInt := scoreId;
-  DataModule1.query.Open;
+  FFillingAudio := True;
+  cbAudio.BeginUpdate;
   try
-    if DataModule1.query.IsEmpty then
+    cbAudio.Items.Add('-- Default --');
+    FAudioIds := [-1];
+
+    DataModule1.query.Close;
+    DataModule1.query.SQL.Text :=
+      'SELECT audio.id, audio.title FROM linking ' +
+      'JOIN audio ON audio.id = linking.idAudio ' +
+      'WHERE linking.idScore = :idScore ' +
+      'ORDER BY linking.defaultAudio DESC, linking.id';
+    DataModule1.query.ParamByName('idScore').AsLargeInt := scoreId;
+    DataModule1.query.Open;
+    try
+      while not DataModule1.query.Eof do
+      begin
+        cbAudio.Items.Add(DataModule1.query.FieldByName('title').AsString);
+        FAudioIds := FAudioIds +
+          [DataModule1.query.FieldByName('id').AsLargeInt];
+        DataModule1.query.Next;
+      end; // while
+    finally
+      DataModule1.query.Close;
+    end; // try
+
+    if Length(FAudioIds) < 2 then
     begin
+      cbAudio.Items.Clear;
+      SetLength(FAudioIds, 0);
       if not ASilent then
       begin
         ShowMessage('No audio is linked to this score.');
       end; // if
       Exit;
     end; // if
-    ATitle := DataModule1.query.FieldByName('title').AsString;
-    storedPath := Trim(DataModule1.query.FieldByName('path').AsString);
+
+    FDefaultAudioIndex := 1;
+    selectIndex := FDefaultAudioIndex;
+    lastValue := DataModule1.connection.ExecSQLScalar(
+      'SELECT idLastAudio FROM scores WHERE id = :pId', [scoreId]);
+    if not VarIsNull(lastValue) then
+    begin
+      lastId := lastValue;
+      for i := 1 to High(FAudioIds) do
+      begin
+        if FAudioIds[i] = lastId then
+        begin
+          selectIndex := i;
+          Break;
+        end; // if
+      end; // for
+    end; // if
+
+    cbAudio.ItemIndex := selectIndex;
+    cbAudio.Enabled := Length(FAudioIds) > 2;
   finally
-    DataModule1.query.Close;
+    cbAudio.EndUpdate;
+    FFillingAudio := False;
   end; // try
 
+  Result := True;
+end; // FillAudioChoices
+
+//***************************************************************************
+//
+// OPERATION : Turn a stored audio path into a full path, relative paths
+//             being under the configured Audio folder.
+//
+// I/P       : AStoredPath : string - audio.path as stored.
+//
+// O/P       : string - Full path of the audio file.
+//
+//***************************************************************************
+function TfMain.AudioFullPath(const AStoredPath: string): string;
+var
+  rootDir: string;
+
+begin
+  rootDir := progConfig.ReadString('Files', 'Audio Dir',
+    TPath.GetDocumentsPath);
+  if TPath.IsRelativePath(AStoredPath) then
+  begin
+    Result := TPath.Combine(rootDir, AStoredPath);
+  end // if
+  else
+  begin
+    Result := AStoredPath;
+  end; // else
+end; // AudioFullPath
+
+//***************************************************************************
+//
+// OPERATION : Load the audio file selected in the combo box into the
+//             transport, ready to play.
+//
+//             When the file cannot be found, the transport is left as it
+//             was. Explains the problem to the user unless ASilent is set.
+//
+// I/P       : ASilent : Boolean - True to suppress the explanatory messages.
+//
+// O/P       : Boolean - True when the file was loaded.
+//
+//***************************************************************************
+function TfMain.LoadSelectedAudio(const ASilent: Boolean): Boolean;
+var
+  idx: Integer;
+  storedPath: string;
+  fullPath: string;
+
+begin
+  Result := False;
+  idx := cbAudio.ItemIndex;
+  if (idx < 1) or (idx > High(FAudioIds)) then
+  begin
+    Exit;
+  end; // if
+
+  storedPath := Trim(VarToStr(DataModule1.connection.ExecSQLScalar(
+    'SELECT path FROM audio WHERE id = :pId', [FAudioIds[idx]])));
   if storedPath = '' then
   begin
     if not ASilent then
@@ -1146,29 +1438,169 @@ begin
     Exit;
   end; // if
 
-  rootDir := progConfig.ReadString('Files', 'Audio Dir',
-    TPath.GetDocumentsPath);
-  if TPath.IsRelativePath(storedPath) then
-  begin
-    APath := TPath.Combine(rootDir, storedPath);
-  end // if
-  else
-  begin
-    APath := storedPath;
-  end; // else
-
-  if not TFile.Exists(APath) then
+  fullPath := AudioFullPath(storedPath);
+  if not TFile.Exists(fullPath) then
   begin
     if not ASilent then
     begin
-      ShowMessage('Audio file not found: ' + APath);
+      ShowMessage('Audio file not found: ' + fullPath);
     end; // if
-    APath := '';
     Exit;
   end; // if
 
+  FLoadedAudioIndex := -1;
+  if not FAudio.LoadFile(fullPath) then
+  begin
+    Exit;
+  end; // if
+
+  FLoadedAudioIndex := idx;
   Result := True;
-end; // ResolveDefaultAudio
+end; // LoadSelectedAudio
+
+//***************************************************************************
+//
+// OPERATION : Remember, for the score on screen, the audio chosen in the
+//             combo box, so it is selected again next time.
+//
+// I/P       : AAudioId : Int64 - audio.id, or a negative value to forget
+//             the choice and use the default linked audio.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.RememberAudioChoice(const AAudioId: Int64);
+var
+  scoreId: Int64;
+
+begin
+  scoreId := CurrentScoreId;
+  if scoreId < 0 then
+  begin
+    Exit;
+  end; // if
+
+  if AAudioId < 0 then
+  begin
+    DataModule1.connection.ExecSQL(
+      'UPDATE scores SET idLastAudio = NULL WHERE id = :pId', [scoreId]);
+  end // if
+  else
+  begin
+    DataModule1.connection.ExecSQL(
+      'UPDATE scores SET idLastAudio = :pAudio WHERE id = :pId',
+      [AAudioId, scoreId]);
+  end; // else
+end; // RememberAudioChoice
+
+//***************************************************************************
+//
+// OPERATION : Show the details of the audio file selected in the combo box,
+//             as recorded in the audio table.
+//
+// I/P       : Sender : TObject - The audio transport.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.AudioInformation(Sender: TObject);
+var
+  idx: Integer;
+  q: TFDQuery;
+  info: TStringList;
+  instruments: TStringList;
+  storedPath: string;
+
+  function Shown(const AValue: string): string;
+  begin
+    Result := Trim(AValue);
+    if Result = '' then
+    begin
+      Result := '-';
+    end; // if
+  end; // Shown
+
+begin
+  idx := cbAudio.ItemIndex;
+  if (idx < 1) or (idx > High(FAudioIds)) then
+  begin
+    Exit;
+  end; // if
+
+  q := TFDQuery.Create(nil);
+  info := TStringList.Create;
+  instruments := TStringList.Create;
+  try
+    q.Connection := DataModule1.connection;
+    q.SQL.Text :=
+      'SELECT title, alternateTitle, performer, chanter, bagpipes, drums, ' +
+      'harmonies, otherInstruments, notes, path, fileHash ' +
+      'FROM audio WHERE id = :pId';
+    q.ParamByName('pId').AsLargeInt := FAudioIds[idx];
+    q.Open;
+    if q.IsEmpty then
+    begin
+      ShowMessage('This audio file is no longer in the catalog.');
+      Exit;
+    end; // if
+
+    // The flags are stored as 0/1 in a column declared BOOLEAN, which
+    // FireDAC does not map to a boolean field, so read them as integers.
+    if q.FieldByName('chanter').AsInteger = 1 then
+    begin
+      instruments.Add('Chanter');
+    end; // if
+    if q.FieldByName('bagpipes').AsInteger = 1 then
+    begin
+      instruments.Add('Bagpipes');
+    end; // if
+    if q.FieldByName('drums').AsInteger = 1 then
+    begin
+      instruments.Add('Drums');
+    end; // if
+    if q.FieldByName('harmonies').AsInteger = 1 then
+    begin
+      instruments.Add('Harmonies');
+    end; // if
+    if q.FieldByName('otherInstruments').AsInteger = 1 then
+    begin
+      instruments.Add('Other');
+    end; // if
+
+    storedPath := Trim(q.FieldByName('path').AsString);
+
+    info.Add('Name: ' + Shown(q.FieldByName('title').AsString));
+    info.Add('Alternative name/s: ' +
+      Shown(q.FieldByName('alternateTitle').AsString));
+    info.Add('Performer/s: ' + Shown(q.FieldByName('performer').AsString));
+    info.Add('Instruments: ' +
+      Shown(string.Join(', ', instruments.ToStringArray)));
+    if idx = FDefaultAudioIndex then
+    begin
+      info.Add('Default audio for this score: Yes');
+    end // if
+    else
+    begin
+      info.Add('Default audio for this score: No');
+    end; // else
+    info.Add('');
+    info.Add('Notes:');
+    info.Add(Shown(q.FieldByName('notes').AsString));
+    info.Add('');
+    info.Add('File name: ' + Shown(storedPath));
+    if storedPath <> '' then
+    begin
+      info.Add('Full path: ' + AudioFullPath(storedPath));
+    end; // if
+    info.Add('File hash: ' + Shown(q.FieldByName('fileHash').AsString));
+
+    PromptChoice('Audio details', info.Text, ['Close']);
+  finally
+    instruments.Free;
+    info.Free;
+    q.Free;
+  end; // try
+end; // AudioInformation
 
 //***************************************************************************
 //
@@ -1249,7 +1681,6 @@ begin
   end; // if
 
   UpdateColourButton;
-  UpdateOpacityButton;
 end; // ApplyAnnotationColour
 
 //***************************************************************************
@@ -1297,9 +1728,23 @@ begin
 
   if sbColour <> nil then
   begin
-    sbColour.Hint := 'Annotation colour';
+    sbColour.Hint := 'Annotation colour and opacity';
     sbColour.ShowHint := True;
     sbColour.OnClick := sbColourClick;
+    sbColour.Text := '';
+
+    if FInkPreview = nil then
+    begin
+      FInkPreview := TMarkupInkPreview.Create(sbColour);
+      FInkPreview.Parent := sbColour;
+      FInkPreview.Align := TAlignLayout.Client;
+      FInkPreview.Margins.Left := 3;
+      FInkPreview.Margins.Top := 3;
+      FInkPreview.Margins.Right := 3;
+      FInkPreview.Margins.Bottom := 3;
+      FInkPreview.HitTest := False;
+      FInkPreview.SetKind(pkToolbar);
+    end; // if
   end; // if
 
   UpdateColourButton;
@@ -1307,7 +1752,8 @@ end; // SetupColourButton
 
 //***************************************************************************
 //
-// OPERATION : Show the current annotation colour on the toolbar colour button.
+// OPERATION : Show the current annotation colour and opacity on the toolbar
+//             preview button.
 //
 // I/P       : None
 //
@@ -1315,82 +1761,14 @@ end; // SetupColourButton
 //
 //***************************************************************************
 procedure TfMain.UpdateColourButton;
-var
-  rgb: TAlphaColorRec;
-
 begin
-  if sbColour = nil then
+  if (sbColour = nil) or (FInkPreview = nil) then
   begin
     Exit;
   end; // if
 
-  rgb.Color := FAnnotationColour;
-  rgb.A := $FF;
-
-  sbColour.Text := #$F0C8;
-  sbColour.StyledSettings := sbColour.StyledSettings -
-    [TStyledSetting.Family, TStyledSetting.Size, TStyledSetting.FontColor];
-  sbColour.TextSettings.Font.Family := 'Font Awesome 6 Pro Solid';
-  sbColour.TextSettings.Font.Size := 18;
-  sbColour.TextSettings.FontColor := rgb.Color;
-  sbColour.FontColor := rgb.Color;
+  FInkPreview.SetInk(FAnnotationColour, CurrentOpacityAlpha);
 end; // UpdateColourButton
-
-//***************************************************************************
-//
-// OPERATION : Initialise the opacity toolbar button for new pen / shape / text marks.
-//
-// I/P       : None
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfMain.UpdateOpacityButton;
-var
-  note: TAlphaColorRec;
-  rgb: TAlphaColorRec;
-
-begin
-  if sbOpacity = nil then
-  begin
-    Exit;
-  end; // if
-
-  sbOpacity.Text := #$F8CF;
-  sbOpacity.StyledSettings := sbOpacity.StyledSettings -
-    [TStyledSetting.Family, TStyledSetting.Size, TStyledSetting.FontColor];
-  sbOpacity.TextSettings.Font.Family := 'Font Awesome 6 Pro Solid';
-  sbOpacity.TextSettings.Font.Size := 18;
-
-  rgb.Color := FAnnotationColour;
-  note.R := rgb.R;
-  note.G := rgb.G;
-  note.B := rgb.B;
-  note.A := CurrentOpacityAlpha;
-  sbOpacity.TextSettings.FontColor := note.Color;
-  sbOpacity.FontColor := note.Color;
-end; // UpdateOpacityButton
-
-//***************************************************************************
-//
-// OPERATION : Initialise the opacity toolbar button and default level.
-//
-// I/P       : None
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfMain.SetupOpacityButton;
-begin
-  if sbOpacity <> nil then
-  begin
-    sbOpacity.Hint := 'Annotation opacity';
-    sbOpacity.ShowHint := True;
-    sbOpacity.OnClick := sbOpacityClick;
-  end; // if
-
-  UpdateOpacityButton;
-end; // SetupOpacityButton
 //***************************************************************************
 //
 // OPERATION : Press the markup tool buttons for the saved/current tool and
@@ -1473,7 +1851,7 @@ begin
   sbShape.IsPressed := False;
 
   tool := progConfig.ReadInteger('Annotations', 'Tool', Integer(pmtPen));
-  case TPdfMarkupTool(tool) of
+  case TScoreMarkupTool(tool) of
     pmtErase:
       begin
         sbErase.IsPressed := True;
@@ -1497,7 +1875,6 @@ begin
   end; // case
 
   ApplyAnnotationColour(FAnnotationColour);
-  UpdateOpacityButton;
 end; // LoadAnnotationSettings
 
 //***************************************************************************
@@ -1542,39 +1919,8 @@ end; // SaveAnnotationSettings
 
 //***************************************************************************
 //
-// OPERATION : Open the centred opacity picker and apply the chosen level.
-//
-// I/P       : Sender : TObject - The opacity toolbar button.
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfMain.sbOpacityClick(Sender: TObject);
-var
-  dlg: TfOpacity;
-  level: Integer;
-  colour: TAlphaColor;
-
-begin
-  colour := FAnnotationColour;
-  level := FOpacityLevel;
-  dlg := TfOpacity.Create(Self);
-  try
-    if dlg.Execute(colour, level) then
-    begin
-      FOpacityLevel := level;
-      ApplyAnnotationColour(colour);
-      UpdateOpacityButton;
-      SaveAnnotationSettings;
-    end; // if
-  finally
-    FreeAndNil(dlg);
-  end; // try
-end; // sbOpacityClick
-
-//***************************************************************************
-//
-// OPERATION : Open the centred fixed-palette colour picker and apply the choice.
+// OPERATION : Open the combined colour and opacity picker and apply the
+//             chosen ink.
 //
 // I/P       : Sender : TObject - The colour toolbar button.
 //
@@ -1585,13 +1931,31 @@ procedure TfMain.sbColourClick(Sender: TObject);
 var
   dlg: TfColour;
   colour: TAlphaColor;
+  level: Integer;
+  mode: TMarkupInkMode;
 
 begin
   colour := FAnnotationColour;
+  level := FOpacityLevel;
+  mode := imBlock;
+  if FMarkupOverlay <> nil then
+  begin
+    case FMarkupOverlay.Tool of
+      pmtText:
+        begin
+          mode := imText;
+        end; // pmtText
+      pmtPen:
+        begin
+          mode := imLine;
+        end; // pmtPen
+    end; // case
+  end; // if
   dlg := TfColour.Create(Self);
   try
-    if dlg.Execute(colour) then
+    if dlg.Execute(colour, level, mode) then
     begin
+      FOpacityLevel := level;
       ApplyAnnotationColour(colour);
       SaveAnnotationSettings;
     end; // if
@@ -1704,7 +2068,7 @@ begin
   pLeftMenu.BringToFront;
   pRightMenu.BringToFront;
 
-  FPageTurn := TPdfPageTurnTouch.Create(FPdfViewer);
+  FPageTurn := TScorePageTurnTouch.Create(FPdfViewer);
   FPageTurn.OnTurnForward := PageTurnForward;
   FPageTurn.OnTurnBack := PageTurnBack;
   FPdfViewer.OnKeyDown := PdfViewerKeyDown;
@@ -1721,7 +2085,7 @@ end; // CreatePdfViewer
 //***************************************************************************
 procedure TfMain.CreateMarkupOverlay;
 begin
-  FMarkupOverlay := TPdfMarkupOverlay.Create(Self);
+  FMarkupOverlay := TScoreMarkupOverlay.Create(Self);
   FMarkupOverlay.Parent := FPdfViewer;
   FMarkupOverlay.Align := TAlignLayout.Client;
   FMarkupOverlay.HitTest := False;
@@ -2395,9 +2759,10 @@ end; // LoadSetItemAt
 //
 // OPERATION : Point the open play-audio tool bar at the PDF now on screen.
 //
-//             Loads the new PDF's default linked audio and, when requested,
-//             starts it straight away (replacing whatever was playing). If
-//             the new PDF has no playable linked audio, the tool bar is
+//             Loads the audio last chosen for the new PDF (or its default
+//             linked audio) and, when requested, starts it straight away
+//             (replacing whatever was playing). If the new PDF has no linked
+//             audio, or its only one cannot be loaded, the tool bar is
 //             closed quietly.
 //
 // I/P       : AAutoPlay : Boolean - True to start playing the new audio.
@@ -2406,24 +2771,26 @@ end; // LoadSetItemAt
 //
 //***************************************************************************
 procedure TfMain.SwitchAudioToCurrentPdf(const AAutoPlay: Boolean);
-var
-  audioPath: string;
-  audioTitle: string;
-
 begin
-  if not ResolveDefaultAudio(audioPath, audioTitle, True) then
+  if not FillAudioChoices(True) then
   begin
     ShowToolbar(tkNone);
     Exit;
   end; // if
 
-  if not FAudio.LoadFile(audioPath) then
+  if not LoadSelectedAudio(True) then
   begin
-    ShowToolbar(tkNone);
+    if Length(FAudioIds) <= 2 then
+    begin
+      ShowToolbar(tkNone);
+    end // if
+    else
+    begin
+      FAudio.Unload;
+    end; // else
     Exit;
   end; // if
 
-  lAudioTitle.Text := 'Audio : ' + audioTitle;
   if AAutoPlay then
   begin
     FAudio.TogglePlayPause;
@@ -2844,54 +3211,102 @@ end; // FootswitchStatusText
 
 //***************************************************************************
 //
-//  OPERATION :
+// OPERATION : Size a status label to the width of its current text.
 //
-//  I/P       :
+//             FMX labels keep their design width unless AutoSize updates,
+//             which does not happen reliably for a label that starts hidden.
 //
-//  O/P       :
+// I/P       : ALabel : TLabel - Status label to fit.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.FitStatusLabel(ALabel: TLabel);
+var
+  layout: TTextLayout;
+  textWidth: Single;
+
+begin
+  if (ALabel = nil) or (not ALabel.Visible) then
+  begin
+    Exit;
+  end; // if
+
+  layout := TTextLayoutManager.DefaultTextLayout.Create;
+  try
+    layout.BeginUpdate;
+    try
+      layout.Font.Assign(ALabel.TextSettings.Font);
+      layout.Text := ALabel.Text;
+      layout.WordWrap := False;
+      layout.MaxSize := TPointF.Create(10000, ALabel.Height);
+    finally
+      layout.EndUpdate;
+    end; // try
+    textWidth := layout.TextWidth;
+  finally
+    layout.Free;
+  end; // try
+
+  ALabel.WordWrap := False;
+  ALabel.Width := textWidth + 4;
+end; // FitStatusLabel
+
+//***************************************************************************
+//
+// OPERATION : Refresh the score status line.
+//
+//             FMX TStatusBar has no panels, so set, file, page, and
+//             footswitch each use their own label. PDF version is omitted.
+//             Set sessions show set, then file, then page. A single score
+//             shows file, then page. Footswitch stays on the right.
+//
+// I/P       : None
+//
+// O/P       : None
 //
 //***************************************************************************
 procedure TfMain.UpdateStatusBar;
 var
   LFileName: string;
-  LPdfVersion: string;
-  LPdfAInfo: string;
-  LStatusText: string;
 
 begin
+  StatusFootswitch.Text := FootswitchStatusText;
+  FitStatusLabel(StatusFootswitch);
+
   if ((FCurrentPdfPath = '') or
       (FPdfViewer.Document = nil) or
       (not FPdfViewer.Document.IsLoaded)) then
   begin
-    StatusLabel.Text := FootswitchStatusText;
+    StatusFile.Text := 'No document loaded';
+    StatusSet.Visible := False;
+    StatusPage.Visible := False;
+    StatusFile.Margins.Left := 10;
+    FitStatusLabel(StatusFile);
     Exit;
   end; // if
 
   LFileName := TPath.GetFileName(FCurrentPdfPath);
-  LPdfVersion := FPdfViewer.Document.GetFileVersionString;
-  LPdfAInfo := FPdfViewer.Document.GetPdfAInfo;
+  StatusFile.Text := Format('File: %s', [LFileName]);
+  StatusPage.Visible := True;
+  StatusPage.Text := Format('Page %d/%d',
+    [FPdfViewer.CurrentPageIndex + 1, FPdfViewer.PageCount]);
 
   if InSetSession then
   begin
-    LStatusText := Format('Set: %s - %d/%d | %s',
-      [FSetName, FSetItemIndex + 1, Length(FSetItems), LFileName]);
+    StatusSet.Visible := True;
+    StatusSet.Text := Format('Set: %s - %d/%d',
+      [FSetName, FSetItemIndex + 1, Length(FSetItems)]);
+    StatusFile.Margins.Left := 0;
   end // if
   else
   begin
-    LStatusText := Format('File: %s', [LFileName]);
+    StatusSet.Visible := False;
+    StatusFile.Margins.Left := 10;
   end; // else
 
-  LStatusText := LStatusText + Format('  |  PDF Version: %s', [LPdfVersion]);
-
-  if LPdfAInfo <> '' then
-  begin
-    LStatusText := LStatusText + '  |  ' + LPdfAInfo;
-  end; // if
-
-  LStatusText := LStatusText + Format('  |  Page %d/%d  |  %s',
-    [FPdfViewer.CurrentPageIndex + 1, FPdfViewer.PageCount,
-     FootswitchStatusText]);
-
-  StatusLabel.Text := LStatusText;
+  FitStatusLabel(StatusFile);
+  FitStatusLabel(StatusSet);
+  FitStatusLabel(StatusPage);
 end; // UpdateStatusBar
 end. // Main.Form
