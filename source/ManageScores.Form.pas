@@ -928,6 +928,7 @@ begin
   if sgFiles.RowCount > 0 then
   begin
     sgFiles.Selected := selectRow;
+    sgFiles.ScrollToSelectedCell;
     savedId := recordDetails[selectRow].Id;
   end // if
   else
@@ -1100,6 +1101,11 @@ end; // bExportClick
 // OPERATION : Store the chosen PDF as a path relative to the configured
 //             PDF folder, and fill a blank name from that file.
 //
+//             When no file has been chosen yet (adding), the dialog opens in
+//             the folder the last score was chosen from ([Files] Last Score
+//             Dir), provided it still exists inside the PDF folder;
+//             otherwise in the PDF folder itself.
+//
 // I/P : Sender : TObject - The button that was clicked.
 //
 // O/P : None
@@ -1111,15 +1117,25 @@ var
   fullBase : String;
   fullPath : String;
   relativePath : String;
+  lastDir : String;
 
 begin
   rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
+  fullBase := TPath.GetFullPath(ExcludeTrailingPathDelimiter(rootDir));
+  fullBase := IncludeTrailingPathDelimiter(
+    fullBase.Replace('/', TPath.DirectorySeparatorChar));
 
   relativePath := Trim(lRelativeFileName.Text);
   if relativePath = '' then
   begin
     // Adding, or no file chosen yet
     OpenDialog.InitialDir := rootDir;
+    lastDir := Trim(progConfig.ReadString('Files', 'Last Score Dir', ''));
+    if (lastDir <> '') and TDirectory.Exists(lastDir) and
+       IncludeTrailingPathDelimiter(lastDir).StartsWith(fullBase, True) then
+    begin
+      OpenDialog.InitialDir := lastDir;
+    end; // if
     OpenDialog.FileName := '';
   end // if
   else
@@ -1145,16 +1161,15 @@ begin
     Exit;
   end; // if
 
-  fullBase := TPath.GetFullPath(ExcludeTrailingPathDelimiter(rootDir));
-  fullBase := IncludeTrailingPathDelimiter(
-    fullBase.Replace('/', TPath.DirectorySeparatorChar));
-
   if not fullPath.StartsWith(fullBase, True) then
   begin
     FMX.Dialogs.ShowMessage(
       'Choose a PDF file inside the configured PDF folder.');
     Exit;
   end; // if
+
+  progConfig.WriteString('Files', 'Last Score Dir',
+    TPath.GetDirectoryName(fullPath));
 
   relativePath := fullPath.Substring(fullBase.Length);
   lRelativeFileName.Text := relativePath;
@@ -1930,6 +1945,10 @@ begin
     DataModule1.query.ParamByName('id').AsLargeInt := savedId;
   end; // else
   DataModule1.query.ExecSQL;
+  if addingRecord then
+  begin
+    savedId := Int64(DataModule1.connection.GetLastAutoGenValue(''));
+  end; // if
 
   addingRecord := False;
   SetEditing(FALSE);

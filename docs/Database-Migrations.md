@@ -1,6 +1,6 @@
 # Database migration system (design)
 
-Status: **SQLite runner implemented** (`E:\Delphi\DUnits12\DBMigration_Ops.pas`, `source\Migrations.pas`); MySQL dialect and tests not yet done. Tracked as item 6 in [Wishlist.md](Wishlist.md).
+Status: **SQLite runner implemented** (`E:\Delphi\DUnits12\DBMigration_Ops.pas`, `source\Migrations.pas`); MySQL dialect and tests not yet done. The SQLite runner is complete and no longer on the wishlist; the MySQL dialect and tests are listed under housekeeping in [Wishlist.md](Wishlist.md).
 
 Last updated: 2026-12-19
 

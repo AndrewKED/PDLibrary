@@ -22,7 +22,8 @@ type
     TYPE_POLKA = 7,
     TYPE_WALTZ = 8,
     TYPE_MIXED = 9,
-    TYPE_SLOW_MARCH = 10
+    TYPE_SLOW_MARCH = 10,
+    TYPE_EXERCISE = 11
   );
 
   TTuneInfo = record
@@ -31,7 +32,7 @@ type
   end;
 
 const
-  TUNE_TYPES : array[0..10] of TTuneInfo = (
+  TUNE_TYPES : array[0..11] of TTuneInfo = (
      (id: TYPE_OTHER;     name: 'Other/Not indicated'),
      (id: TYPE_HORNPIPE;     name: 'Hornpipe'),
      (id: TYPE_JIG;     name: 'Jig'),
@@ -42,7 +43,8 @@ const
      (id: TYPE_SLOW_AIR;     name: 'Slow Air'),
      (id: TYPE_SLOW_MARCH;  name: 'Slow march'),
      (id: TYPE_STRATHSPEY;     name: 'Strathspey'),
-     (id: TYPE_WALTZ;     name: 'Waltz')
+     (id: TYPE_WALTZ;     name: 'Waltz'),
+     (id: TYPE_EXERCISE;  name: 'Exercise')
   );
 
 implementation

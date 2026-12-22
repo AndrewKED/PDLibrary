@@ -1,6 +1,6 @@
 # Import / export (planning)
 
-Status: **export and import implemented** (import first version 2026-12-21, untested against real packages). Tracked as item 3 in [Wishlist.md](Wishlist.md).
+Status: **export and import implemented** (import first version 2026-12-21, untested against real packages). Remaining work (backup and restore, follow-ups) is tracked as items 1 and 2 in [Wishlist.md](Wishlist.md).
 
 Last updated: 2026-12-21
 
@@ -119,7 +119,7 @@ A replaced item keeps its position; new items are appended. A file already in th
 
 FireMonkey's `TStringGrid` has no true multi-row selection. Options:
 
-1. **Check-box column** (recommended). A tick column on the left, plus "select all / none". Touch-friendly, obvious, and survives scrolling and searching. Ties in with wishlist item 4 (multi-select on select forms), so build it once and reuse it.
+1. **Check-box column** (recommended). A tick column on the left, plus "select all / none". Touch-friendly, obvious, and survives scrolling and searching. Ties in with wishlist item 3 (multi-select on select forms), so build it once and reuse it.
 2. Ctrl/Shift-click selection drawn by hand. Poor on a touch screen, and more code.
 3. See selection notes above.
 
@@ -253,12 +253,12 @@ Merging two libraries is done with an ordinary `.pdl` export of everything (all 
 - **Annotations-only export.** Share markings, practice notes or a tutor's corrections for a tune both people already have. Very small files (metadata only, annotations on).
 - **Share a set with the band.** A set package is exactly what bandmates need before a performance.
 - **Print/export a set as one combined PDF** (with or without annotations) for paper copies.
-- **BWW files** (wishlist item 7) fit the same package format later (a `bww/` folder, a `bww` section in the manifest, or simply identification by way of the file extension i.e. .pdf or .bww).
+- **BWW files** (wishlist item 6) fit the same package format later (a `bww/` folder, a `bww` section in the manifest, or simply identification by way of the file extension i.e. .pdf or .bww).
 
 ## Dependencies
 
 - **Database migrations** ([Database-Migrations.md](Database-Migrations.md)), existing: needed for the `annotation_history` table, for upgrading restored backups, and for safe schema changes. Because `.pdl` packages are database-agnostic JSON, migrations never affect them; only the JSON-to-database mapping code changes.
-- **Multi-select** (wishlist item 4): check-box column in the grids.
+- **Multi-select** (wishlist item 3): check-box column in the grids.
 
 ## Suggested phases
 
