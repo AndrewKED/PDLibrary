@@ -36,8 +36,8 @@ object fSelectAudio: TfSelectAudio
     OnSelChanged = sgFilesSelChanged
     OnCellClick = sgFilesCellClick
     OnCellDblClick = sgFilesCellDblClick
-    Viewport.Width = 960.000000000000000000
-    Viewport.Height = 325.000000000000000000
+    Viewport.Width = 940.000000000000000000
+    Viewport.Height = 300.000000000000000000
     object scTitle: TStringColumn
       HorzAlign = Center
       Header = 'Name (ascending alphabetically)'
@@ -90,11 +90,11 @@ object fSelectAudio: TfSelectAudio
     end
     object ccOtherInstruments: TStringColumn
       HorzAlign = Center
-      Header = 'Other Instruments'
+      Header = 'Other'#13#10'Instruments'
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.WordWrap = True
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
@@ -264,8 +264,8 @@ object fSelectAudio: TfSelectAudio
       Size.Height = 51.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 2
-      Viewport.Width = 341.000000000000000000
-      Viewport.Height = 51.000000000000000000
+      Viewport.Width = 337.000000000000000000
+      Viewport.Height = 47.000000000000000000
     end
     object Label1: TLabel
       Position.X = 15.000000000000000000

@@ -359,15 +359,15 @@ begin
   AddText(Result, 'alternateTitle', FieldText(AQuery, 'alternateTitle'));
   AddText(Result, 'performer', FieldText(AQuery, 'performer'));
   Result.AddPair('chanter',
-    TJSONBool.Create(AQuery.FieldByName('chanter').AsInteger = 1));
+    TJSONBool.Create(AQuery.FieldByName('chanter').AsBoolean));
   Result.AddPair('bagpipes',
-    TJSONBool.Create(AQuery.FieldByName('bagpipes').AsInteger = 1));
+    TJSONBool.Create(AQuery.FieldByName('bagpipes').AsBoolean));
   Result.AddPair('drums',
-    TJSONBool.Create(AQuery.FieldByName('drums').AsInteger = 1));
+    TJSONBool.Create(AQuery.FieldByName('drums').AsBoolean));
   Result.AddPair('harmonies',
-    TJSONBool.Create(AQuery.FieldByName('harmonies').AsInteger = 1));
+    TJSONBool.Create(AQuery.FieldByName('harmonies').AsBoolean));
   Result.AddPair('otherInstruments',
-    TJSONBool.Create(AQuery.FieldByName('otherInstruments').AsInteger = 1));
+    TJSONBool.Create(AQuery.FieldByName('otherInstruments').AsBoolean));
   AddText(Result, 'notes', FieldText(AQuery, 'notes'));
 end; // AudioObject
 

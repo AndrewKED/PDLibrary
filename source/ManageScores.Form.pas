@@ -132,6 +132,7 @@ type
       var KeyChar: WideChar; Shift: TShiftState);
   public
     { Public declarations }
+    procedure SelectScore(const AScoreId : Int64);
     property SelectedFilePath : String read FselectedFilePath;
   end;
 
@@ -1443,6 +1444,7 @@ end; // GenreName
 procedure TfManageScores.LayoutFileColumns;
 begin
   ResizeGridColumns(sgFiles, [1, 7, 2, 2, 1]);
+  SetGridHeaderHeight(sgFiles, 46);
 end; // LayoutFileColumns
 
 //***************************************************************************
@@ -1607,6 +1609,24 @@ begin
   sortFwd := progConfig.ReadBool('ManagePDFs', 'SortAscending', True);
   LoadRecords(-1);
 end; // FormCreate
+
+//***************************************************************************
+//
+// OPERATION : Select the given score in the list, e.g. the one Main is
+//             showing when the user returns here with Escape.
+//
+//             The first row stays selected when the score is not listed
+//             (for example, it is hidden by the current filter).
+//
+// I/P       : AScoreId : Int64 - scores.id of the row to select.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageScores.SelectScore(const AScoreId : Int64);
+begin
+  LoadRecords(AScoreId);
+end; // SelectScore
 
 //***************************************************************************
 //

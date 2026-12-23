@@ -13,6 +13,7 @@ object fMain: TfMain
   FormFactor.Devices = [Desktop]
   OnCreate = FormCreate
   OnDestroy = FormDestroy
+  OnKeyDown = FormKeyDown
   OnShow = FormShow
   DesignerMasterStyle = 0
   object StatusBar: TStatusBar
@@ -721,7 +722,7 @@ object fMain: TfMain
     end
     object lMetronomeTools: TLayout
       Align = Center
-      Size.Width = 550.000000000000000000
+      Size.Width = 773.000000000000000000
       Size.Height = 36.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 0
@@ -829,6 +830,46 @@ object fMain: TfMain
         TextSettings.HorzAlign = Trailing
         Text = '100 bpm'
         TabOrder = 5
+      end
+      object lMetroStress: TLabel
+        Align = Left
+        StyledSettings = [Family, Style, FontColor]
+        Margins.Left = 30.000000000000000000
+        Margins.Top = 3.000000000000000000
+        Margins.Bottom = 3.000000000000000000
+        Position.X = 580.000000000000000000
+        Position.Y = 3.000000000000000000
+        Size.Width = 105.000000000000000000
+        Size.Height = 30.000000000000000000
+        Size.PlatformDefault = False
+        TextSettings.Font.Size = 16.000000000000000000
+        TextSettings.HorzAlign = Trailing
+        Text = 'Stress every'
+        TabOrder = 6
+      end
+      object sbMetroStress: TSpinBox
+        Touch.InteractiveGestures = [LongTap, DoubleTap]
+        Align = Left
+        TabOrder = 7
+        Cursor = crIBeam
+        KeyboardType = NumberPad
+        Min = 1.000000000000000000
+        Max = 16.000000000000000000
+        Value = 1.000000000000000000
+        Margins.Left = 8.000000000000000000
+        Margins.Top = 3.000000000000000000
+        Margins.Bottom = 3.000000000000000000
+        Position.X = 693.000000000000000000
+        Position.Y = 3.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 30.000000000000000000
+        Size.PlatformDefault = False
+        StyledSettings = [Family, Style, FontColor]
+        TextSettings.Font.Size = 16.000000000000000000
+        TextSettings.HorzAlign = Center
+        Hint = 'Sound a bass-drum stress on the first of every this many beats (1 = no stress beat)'
+        ParentShowHint = False
+        ShowHint = True
       end
     end
   end

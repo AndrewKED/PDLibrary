@@ -542,7 +542,7 @@ var
 
 begin
   if JsonBool(AObject, AColumn) and
-     (AQuery.FieldByName(AColumn).AsInteger <> 1) then
+     (not AQuery.FieldByName(AColumn).AsBoolean) then
   begin
     change := TFieldChange.Create;
     change.Caption := AColumn;
@@ -744,7 +744,7 @@ begin
             end; // fkGenre
           fkFlag:
             begin
-              param.AsInteger := Ord(SameText(change.Incoming, 'True'));
+              param.AsBoolean := SameText(change.Incoming, 'True');
             end; // fkFlag
           fkPageCount:
             begin
@@ -1978,15 +1978,11 @@ begin
     else
     begin
       q.ParamByName('performer').AsString := JsonText(AObject, 'performer');
-      q.ParamByName('chanter').AsInteger :=
-        Ord(JsonBool(AObject, 'chanter'));
-      q.ParamByName('bagpipes').AsInteger :=
-        Ord(JsonBool(AObject, 'bagpipes'));
-      q.ParamByName('drums').AsInteger := Ord(JsonBool(AObject, 'drums'));
-      q.ParamByName('harmonies').AsInteger :=
-        Ord(JsonBool(AObject, 'harmonies'));
-      q.ParamByName('otherInstruments').AsInteger :=
-        Ord(JsonBool(AObject, 'otherInstruments'));
+      q.ParamByName('chanter').AsBoolean := JsonBool(AObject, 'chanter');
+      q.ParamByName('bagpipes').AsBoolean := JsonBool(AObject, 'bagpipes');
+      q.ParamByName('drums').AsBoolean := JsonBool(AObject, 'drums');
+      q.ParamByName('harmonies').AsBoolean := JsonBool(AObject, 'harmonies');
+      q.ParamByName('otherInstruments').AsBoolean := JsonBool(AObject, 'otherInstruments');
     end; // else
     q.ExecSQL;
   finally

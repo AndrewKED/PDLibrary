@@ -97,6 +97,7 @@ implementation
 
 uses
   System.IOUtils,
+  System.StrUtils,
   Data.DB,
 {$IFDEF MSWINDOWS}
   WinApi.Windows,
@@ -323,15 +324,15 @@ begin
       sgFiles.Cells[0, row] :=
         DataModule1.query.FieldByName('title').AsString;
       sgFiles.Cells[1, row] :=
-        DataModule1.query.FieldByName('chanter').AsString;
+        IfThen(DataModule1.query.FieldByName('chanter').AsBoolean, 'Y', '');
       sgFiles.Cells[2, row] :=
-        DataModule1.query.FieldByName('bagpipes').AsString;
+        IfThen(DataModule1.query.FieldByName('bagpipes').AsBoolean, 'Y', '');
       sgFiles.Cells[3, row] :=
-        DataModule1.query.FieldByName('drums').AsString;
+        IfThen(DataModule1.query.FieldByName('drums').AsBoolean, 'Y', '');
       sgFiles.Cells[4, row] :=
-        DataModule1.query.FieldByName('harmonies').AsString;
+        IfThen(DataModule1.query.FieldByName('harmonies').AsBoolean, 'Y', '');
       sgFiles.Cells[5, row] :=
-        DataModule1.query.FieldByName('otherInstruments').AsString;
+        IfThen(DataModule1.query.FieldByName('otherInstruments').AsBoolean, 'Y', '');
 
       recordDetails[row].Id :=
         DataModule1.query.FieldByName('id').AsLargeInt;
@@ -344,15 +345,15 @@ begin
       recordDetails[row].Performer :=
         DataModule1.query.FieldByName('performer').AsString;
       recordDetails[row].Chanter :=
-        (DataModule1.query.FieldByName('chanter').AsInteger = 1);
+        DataModule1.query.FieldByName('chanter').AsBoolean;
       recordDetails[row].Bagpipes :=
-        (DataModule1.query.FieldByName('bagpipes').AsInteger = 1);
+        DataModule1.query.FieldByName('bagpipes').AsBoolean;
       recordDetails[row].Drums :=
-        (DataModule1.query.FieldByName('drums').AsInteger = 1);
+        DataModule1.query.FieldByName('drums').AsBoolean;
       recordDetails[row].Harmonies :=
-        (DataModule1.query.FieldByName('harmonies').AsInteger = 1);
+        DataModule1.query.FieldByName('harmonies').AsBoolean;
       recordDetails[row].OtherInstruments :=
-        (DataModule1.query.FieldByName('otherInstruments').AsInteger = 1);
+        DataModule1.query.FieldByName('otherInstruments').AsBoolean;
 
       if recordDetails[row].Id = selectId then
         selectRow := row;
@@ -568,6 +569,7 @@ end; // VerticalScrollBarWidth
 procedure TfSelectAudio.LayoutFileColumns;
 begin
   ResizeGridColumns(sgFiles, [7, 1, 1, 1, 1, 1]);
+  SetGridHeaderHeight(sgFiles, 46);
 end; // LayoutFileColumns
 
 //***************************************************************************

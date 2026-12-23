@@ -136,6 +136,7 @@ type
     procedure FormKeyDown(Sender: TObject; var Key: Word;
       var KeyChar: WideChar; Shift: TShiftState);
   public
+    procedure SelectSet(const ASetId: Int64);
     property SelectedSetId: Int64 read FSelectedSetId;
   end;
 
@@ -1947,6 +1948,24 @@ begin
   UpdateSetButtons;
   UpdateItemButtons;
 end; // FormCreate
+
+//***************************************************************************
+//
+// OPERATION : Choose the set to select when the form is shown, e.g. the one
+//             Main is playing when the user returns here with Escape.
+//
+//             Call before ShowModal; the list is loaded on activation. The
+//             first set is selected when this one no longer exists.
+//
+// I/P       : ASetId : Int64 - sets.id of the row to select.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.SelectSet(const ASetId: Int64);
+begin
+  savedSetId := ASetId;
+end; // SelectSet
 
 //***************************************************************************
 //

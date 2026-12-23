@@ -215,12 +215,14 @@ object fScoreAudioLinking: TfScoreAudioLinking
         HeaderSettings.TextSettings.HorzAlign = Center
         ReadOnly = True
       end
-      object ccDefault: TCheckColumn
+      object ccDefault: TStringColumn
+        HorzAlign = Center
         Header = 'Default'
         HeaderSettings.StyledSettings = [Family, FontColor]
         HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
         HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
         HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
         ReadOnly = True
       end
       object ccChanter: TStringColumn
@@ -265,11 +267,11 @@ object fScoreAudioLinking: TfScoreAudioLinking
       end
       object ccOtherInstruments: TStringColumn
         HorzAlign = Center
-        Header = 'Other Instruments'
+        Header = 'Other'#13#10'Instruments'
         HeaderSettings.StyledSettings = [Family, FontColor]
         HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
         HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.WordWrap = True
         HeaderSettings.TextSettings.HorzAlign = Center
         ReadOnly = True
       end

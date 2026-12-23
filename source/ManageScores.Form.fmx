@@ -90,11 +90,11 @@ object fManageScores: TfManageScores
     end
     object scAudio: TStringColumn
       HorzAlign = Center
-      Header = 'Linked audio'
+      Header = 'Linked'#13#10'audio'
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.WordWrap = True
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end

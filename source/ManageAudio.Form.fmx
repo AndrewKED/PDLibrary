@@ -37,7 +37,7 @@ object fManageAudio: TfManageAudio
     CanFocus = True
     ClipChildren = True
     Size.Width = 1054.000000000000000000
-    Size.Height = 235.000000000000000000
+    Size.Height = 211.000000000000000000
     Size.PlatformDefault = False
     TextSettings.Font.Size = 16.000000000000000000
     StyledSettings = [Family, Style, FontColor]
@@ -47,8 +47,8 @@ object fManageAudio: TfManageAudio
     OnSelChanged = sgFilesSelChanged
     OnCellClick = sgFilesCellClick
     OnCellDblClick = sgFilesCellDblClick
-    Viewport.Width = 1054.000000000000000000
-    Viewport.Height = 235.000000000000000000
+    Viewport.Width = 1034.000000000000000000
+    Viewport.Height = 186.000000000000000000
     object ccSelect: TCheckColumn
       Header = 'Select'
       HeaderSettings.StyledSettings = [Family, FontColor]
@@ -111,21 +111,21 @@ object fManageAudio: TfManageAudio
     end
     object ccOtherInstruments: TStringColumn
       HorzAlign = Center
-      Header = 'Other Instruments'
+      Header = 'Other'#13#10'Instruments'
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.WordWrap = True
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
     object scPDF: TStringColumn
       HorzAlign = Center
-      Header = 'Linked score'
+      Header = 'Linked'#13#10'score'
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.WordWrap = True
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
@@ -388,8 +388,8 @@ object fManageAudio: TfManageAudio
       Size.Height = 111.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 5
-      Viewport.Width = 270.000000000000000000
-      Viewport.Height = 111.000000000000000000
+      Viewport.Width = 266.000000000000000000
+      Viewport.Height = 107.000000000000000000
     end
     object Name: TLabel
       Position.X = 20.000000000000000000
@@ -483,7 +483,7 @@ object fManageAudio: TfManageAudio
       Size.Width = 516.000000000000000000
       Size.Height = 26.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 37
+      TabOrder = 38
       object cbChanter: TCheckBox
         Position.Y = 2.000000000000000000
         Size.Width = 100.000000000000000000

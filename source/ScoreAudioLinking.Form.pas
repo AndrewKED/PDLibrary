@@ -37,7 +37,7 @@ type
     ccDrums: TStringColumn;
     ccHarmonies: TStringColumn;
     ccOtherInstruments: TStringColumn;
-    ccDefault: TCheckColumn;
+    ccDefault: TStringColumn;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormActivate(Sender: TObject);
@@ -86,6 +86,7 @@ implementation
 
 uses
   System.IOUtils,
+  System.StrUtils,
   Data.DB,
   FireDAC.Stan.Param,
   FMX.Grid_Ops,
@@ -236,6 +237,7 @@ end; // UpdateListStatus
 procedure TfScoreAudioLinking.LayoutFileColumns;
 begin
   ResizeGridColumns(sgFiles, [7, 1, 1, 1, 1, 1, 1]);
+  SetGridHeaderHeight(sgFiles, 46);
 end; // LayoutFileColumns
 
 //***************************************************************************
@@ -332,20 +334,15 @@ begin
       linkDetails[row].Notes := DataModule1.query.FieldByName('notes').AsString;
 
       sgFiles.Cells[0, row] := DataModule1.query.FieldByName('title').AsString;
-      if DataModule1.query.FieldByName('defaultAudio').AsInteger = 1 then
-      begin
-        sgFiles.Cells[1, row] := 'True';
-      end // if
-      else
-      begin
-        sgFiles.Cells[1, row] := 'False';
-      end; // else
-      sgFiles.Cells[2, row] := DataModule1.query.FieldByName('chanter').AsString;
-      sgFiles.Cells[3, row] := DataModule1.query.FieldByName('bagpipes').AsString;
-      sgFiles.Cells[4, row] := DataModule1.query.FieldByName('drums').AsString;
-      sgFiles.Cells[5, row] := DataModule1.query.FieldByName('harmonies').AsString;
+      sgFiles.Cells[1, row] :=
+        IfThen(DataModule1.query.FieldByName('defaultAudio').AsInteger = 1,
+               'Y', '');
+      sgFiles.Cells[2, row] := IfThen(DataModule1.query.FieldByName('chanter').AsBoolean, 'Y', '');
+      sgFiles.Cells[3, row] := IfThen(DataModule1.query.FieldByName('bagpipes').AsBoolean, 'Y', '');
+      sgFiles.Cells[4, row] := IfThen(DataModule1.query.FieldByName('drums').AsBoolean, 'Y', '');
+      sgFiles.Cells[5, row] := IfThen(DataModule1.query.FieldByName('harmonies').AsBoolean, 'Y', '');
       sgFiles.Cells[6, row] :=
-        DataModule1.query.FieldByName('otherInstruments').AsString;
+        IfThen(DataModule1.query.FieldByName('otherInstruments').AsBoolean, 'Y', '');
 
       if linkDetails[row].Id = selectId then
       begin

@@ -17,7 +17,7 @@ uses
   FMX.Types,
   FMX.Controls, CPDrv, FMX.StdCtrls, FMX.Layouts, FMX.Media,
   FMX.Controls.Presentation,
-  FMX.Forms, FMX.ListBox,
+  FMX.Forms, FMX.ListBox, FMX.EditBox, FMX.SpinBox,
   FMX.Dialogs,
   FMX.DialogService.Sync,
   DX.Pdf.Viewer.FMX,
@@ -37,6 +37,9 @@ type
 
   // The tool bar currently shown under the right menu (at most one at a time).
   TToolbarKind = (tkNone, tkAnnotations, tkMetronome, tkPlayAudio);
+
+  // The screen the document on show was opened from; Escape returns there.
+  TReturnScreen = (rsNone, rsManageScores, rsManageSets);
 
   TfMain = class(TForm)
     StatusBar: TStatusBar;
@@ -103,6 +106,8 @@ type
     tbMetroTempo: TTrackBar;
     bMetroPlus: TButton;
     lMetroTempo: TLabel;
+    lMetroStress: TLabel;
+    sbMetroStress: TSpinBox;
     bImport: TButton;
     Label11: TLabel;
     bAudioInfo: TButton;
@@ -139,6 +144,8 @@ type
     procedure bBWWClick(Sender: TObject);
     procedure bImportClick(Sender: TObject);
     procedure cbAudioChange(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      var KeyChar: WideChar; Shift: TShiftState);
   private
     annotating : Boolean;
     FActiveToolbar: TToolbarKind;
@@ -168,6 +175,7 @@ type
     FLoadedAudioIndex: Integer;
     FFillingAudio: Boolean;
     FSizingAudioCombo: Boolean;
+    FReturnTo: TReturnScreen;
     procedure SizeAudioCombo(Sender: TObject);
     procedure SetAnnotating;
     procedure ShowToolbar(const AKind: TToolbarKind);
@@ -205,17 +213,20 @@ type
     procedure OpenSettings;
     procedure AboutInfo;
     procedure ShowStartupAbout;
-    procedure ManageScores;
+    procedure ManageScores(const ASelectScoreId: Int64 = -1);
     procedure ManageAudio;
-    procedure ManageSets;
+    procedure ManageSets(const ASelectSetId: Int64 = 0);
+    procedure ReturnToOrigin;
     procedure FootPedal(Sender: TObject; Pedal: TFootswitchPedal);
     procedure FootStatusChanged(Sender: TObject);
     function FootswitchStatusText: string;
     procedure ClearSetSession;
     function InSetSession: Boolean;
-    procedure OpenStandalonePdf(const AFilePath: string);
+    procedure OpenStandalonePdf(const AFilePath: string;
+      const AReturnTo: TReturnScreen = rsNone);
     procedure OpenSetSession(const ASetId: Int64;
-      const AStartIndex: Integer = 0);
+      const AStartIndex: Integer = 0;
+      const AReturnTo: TReturnScreen = rsNone);
     procedure SaveLastSession;
     procedure RestoreLastSession;
     procedure LoadSetItemAt(AIndex: Integer; AGoToLastPage: Boolean);
@@ -281,6 +292,7 @@ begin
 
   FCurrentPdfPath := '';
   FScoreId := -1;
+  FReturnTo := rsNone;
   ClearSetSession;
   FAnnotations := TScoreAnnotations.Create;
   FAnnotations.OnChanged := AnnotationsChanged;
@@ -307,9 +319,11 @@ begin
   tbPlayAudio.OnResized := SizeAudioCombo;
 
   FMetronome := TMetronomeTransport.Create(Self, bMetroPlay, bMetroStop,
-    bMetroMinus, bMetroPlus, tbMetroTempo, lMetroTempo);
+    bMetroMinus, bMetroPlus, tbMetroTempo, lMetroTempo, sbMetroStress);
   FMetronome.Tempo := progConfig.ReadInteger('Metronome', 'Tempo',
     METRONOME_DEFAULT_TEMPO);
+  FMetronome.StressEvery := progConfig.ReadInteger('Metronome', 'StressEvery',
+    METRONOME_DEFAULT_STRESS);
 
   sbPen.GroupName := 'MarkupTools';
   sbErase.GroupName := 'MarkupTools';
@@ -596,6 +610,8 @@ begin
   if FMetronome <> nil then
   begin
     progConfig.WriteInteger('Metronome', 'Tempo', FMetronome.Tempo);
+    progConfig.WriteInteger('Metronome', 'StressEvery',
+      FMetronome.StressEvery);
   end; // if
   FreeAndNil(FMetronome);
   FreeAndNil(FAudio);
@@ -608,24 +624,32 @@ end; // FormDestroy
 
 //***************************************************************************
 //
-// OPERATION :
+// OPERATION : Show Manage Scores and open the score the user picks there.
 //
-// I/P       : None
+//             A score opened from here remembers Manage Scores as the
+//             screen to return to with Escape.
+//
+// I/P       : ASelectScoreId : Int64 = -1 - scores.id to select when the
+//             form opens; -1 keeps the form's own first-row selection.
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfMain.ManageScores;
+procedure TfMain.ManageScores(const ASelectScoreId: Int64 = -1);
 var
   fManageScores : TfManageScores;
 
 begin
   fManageScores := TfManageScores.Create(Self);
   try
+    if ASelectScoreId >= 0 then
+    begin
+      fManageScores.SelectScore(ASelectScoreId);
+    end; // if
     if ((fManageScores.ShowModal = mrOk) and
         (fManageScores.SelectedFilePath <> '')) then
     begin
-      OpenStandalonePdf(fManageScores.SelectedFilePath);
+      OpenStandalonePdf(fManageScores.SelectedFilePath, rsManageScores);
     end; // if
   finally
     FreeAndNil(fManageScores);
@@ -660,23 +684,31 @@ end; // ManageAudio
 
 //***************************************************************************
 //
-//  OPERATION :
+// OPERATION : Show Manage Sets and play the set the user picks there.
 //
-//  I/P       :
+//             A set opened from here remembers Manage Sets as the screen to
+//             return to with Escape.
 //
-//  O/P       :
+// I/P       : ASelectSetId : Int64 = 0 - sets.id to select when the form
+//             opens; 0 keeps the form's own first-row selection.
+//
+// O/P       : None
 //
 //***************************************************************************
-procedure TfMain.ManageSets;
+procedure TfMain.ManageSets(const ASelectSetId: Int64 = 0);
 var
   fManageSets : TfManageSets;
 
 begin
   fManageSets := TfManageSets.Create(Self);
   try
+    if ASelectSetId <> 0 then
+    begin
+      fManageSets.SelectSet(ASelectSetId);
+    end; // if
     if (fManageSets.ShowModal = mrOk) and (fManageSets.SelectedSetId <> 0) then
     begin
-      OpenSetSession(fManageSets.SelectedSetId);
+      OpenSetSession(fManageSets.SelectedSetId, 0, rsManageSets);
       if (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded then
       begin
         BringToFront;
@@ -688,6 +720,99 @@ begin
     FreeAndNil(fManageSets);
   end; // try
 end; // ManageSets
+
+//***************************************************************************
+//
+// OPERATION : Go back to the screen the document on show was opened from,
+//             with the current score or set selected there.
+//
+//             Does nothing when no document is shown, or it was not opened
+//             from Manage Scores or Manage Sets (e.g. dropped onto the
+//             window or named on the command line).
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ReturnToOrigin;
+begin
+  if (FPdfViewer = nil) or (not FPdfViewer.IsDocumentLoaded) then
+  begin
+    Exit;
+  end; // if
+
+  case FReturnTo of
+    rsManageScores:
+    begin
+      ManageScores(CurrentScoreId);
+    end; // rsManageScores
+    rsManageSets:
+    begin
+      ManageSets(FSetId);
+    end; // rsManageSets
+  end; // case
+end; // ReturnToOrigin
+
+//***************************************************************************
+//
+// OPERATION : Handle Escape on the main screen, one layer at a time.
+//
+//             An open side menu is closed first, then an open tool bar
+//             (through its own close button, so annotations are saved and
+//             audio stopped as usual). With neither open, the user is taken
+//             back to Manage Scores or Manage Sets, whichever the document
+//             on show was opened from.
+//
+//             The key is always consumed: FMX would otherwise pass Escape
+//             to the first Cancel button, even a hidden one on a closed
+//             tool bar.
+//
+// I/P       : Sender : TObject - The form.
+//
+//             Key / KeyChar / Shift - Keystroke details.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.FormKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+begin
+  if (Key <> vkEscape) or
+     ((Shift * [ssShift, ssAlt, ssCtrl, ssCommand]) <> []) then
+  begin
+    Exit;
+  end; // if
+
+  Key := 0;
+  KeyChar := #0;
+
+  if pLeftMenu.Visible or pRightMenu.Visible then
+  begin
+    HideLeftMenu;
+    HideRightMenu;
+    Exit;
+  end; // if
+
+  case FActiveToolbar of
+    tkAnnotations:
+    begin
+      bCloseAnnotationsClick(bCloseAnnotations);
+    end; // tkAnnotations
+    tkMetronome:
+    begin
+      bCloseMetronomeClick(bCloseMetronome);
+    end; // tkMetronome
+    tkPlayAudio:
+    begin
+      bClosePlayAudioClick(bClosePlayAudio);
+    end; // tkPlayAudio
+    tkNone:
+    begin
+      ReturnToOrigin;
+    end; // tkNone
+  end; // case
+end; // FormKeyDown
 
 //***************************************************************************
 //
@@ -1546,23 +1671,23 @@ begin
 
     // The flags are stored as 0/1 in a column declared BOOLEAN, which
     // FireDAC does not map to a boolean field, so read them as integers.
-    if q.FieldByName('chanter').AsInteger = 1 then
+    if q.FieldByName('chanter').AsBoolean then
     begin
       instruments.Add('Chanter');
     end; // if
-    if q.FieldByName('bagpipes').AsInteger = 1 then
+    if q.FieldByName('bagpipes').AsBoolean then
     begin
       instruments.Add('Bagpipes');
     end; // if
-    if q.FieldByName('drums').AsInteger = 1 then
+    if q.FieldByName('drums').AsBoolean then
     begin
       instruments.Add('Drums');
     end; // if
-    if q.FieldByName('harmonies').AsInteger = 1 then
+    if q.FieldByName('harmonies').AsBoolean then
     begin
       instruments.Add('Harmonies');
     end; // if
-    if q.FieldByName('otherInstruments').AsInteger = 1 then
+    if q.FieldByName('otherInstruments').AsBoolean then
     begin
       instruments.Add('Other');
     end; // if
@@ -2215,7 +2340,8 @@ end; // ProcessCommandLineParams
 //***************************************************************************
 //
 // OPERATION : Remember what is on screen (a single PDF or a set and the
-//             item within it, plus the page) so the next start can reopen it.
+//             item within it, plus the page, and the screen Escape returns
+//             to) so the next start can reopen it.
 //
 //             Nothing is written when no document is loaded, so an earlier
 //             saved session is not lost by a failed load.
@@ -2253,6 +2379,21 @@ begin
   progConfig.WriteString('Session', 'PdfPath', FCurrentPdfPath);
   progConfig.WriteInteger('Session', 'PageIndex',
     FPdfViewer.CurrentPageIndex);
+
+  case FReturnTo of
+    rsManageScores:
+    begin
+      progConfig.WriteString('Session', 'ReturnTo', 'ManageScores');
+    end; // rsManageScores
+    rsManageSets:
+    begin
+      progConfig.WriteString('Session', 'ReturnTo', 'ManageSets');
+    end; // rsManageSets
+  else
+    begin
+      progConfig.WriteString('Session', 'ReturnTo', '');
+    end; // else
+  end; // case
 end; // SaveLastSession
 
 //***************************************************************************
@@ -2274,17 +2415,33 @@ var
   pdfPath: string;
   setId: Int64;
   pageIndex: Integer;
+  returnName: string;
+  returnTo: TReturnScreen;
 
 begin
   mode := progConfig.ReadString('Session', 'Mode', '');
   pdfPath := progConfig.ReadString('Session', 'PdfPath', '');
   pageIndex := progConfig.ReadInteger('Session', 'PageIndex', 0);
 
+  returnName := progConfig.ReadString('Session', 'ReturnTo', '');
+  if SameText(returnName, 'ManageScores') then
+  begin
+    returnTo := rsManageScores;
+  end // if
+  else if SameText(returnName, 'ManageSets') then
+  begin
+    returnTo := rsManageSets;
+  end // else if
+  else
+  begin
+    returnTo := rsNone;
+  end; // else
+
   if SameText(mode, 'Set') then
   begin
     setId := StrToInt64Def(progConfig.ReadString('Session', 'SetId', ''), 0);
     OpenSetSession(setId,
-      progConfig.ReadInteger('Session', 'SetItemIndex', 0));
+      progConfig.ReadInteger('Session', 'SetItemIndex', 0), returnTo);
     // The set's PDF at that position may have changed since; only restore
     // the page when it is still the same document.
     if (not InSetSession) or (not SameText(FCurrentPdfPath, pdfPath)) then
@@ -2295,7 +2452,7 @@ begin
   else if SameText(mode, 'Pdf') and (pdfPath <> '') and
           TFile.Exists(pdfPath) then
   begin
-    OpenStandalonePdf(pdfPath);
+    OpenStandalonePdf(pdfPath, returnTo);
   end // else if
   else
   begin
@@ -2585,12 +2742,17 @@ end; // ResolveScorePdfPath
 //
 // I/P       : AFilePath : string - Absolute path of the PDF.
 //
+//             AReturnTo : TReturnScreen = rsNone - The screen Escape returns
+//             to while this PDF is shown.
+//
 // O/P       : None
 //
 //***************************************************************************
-procedure TfMain.OpenStandalonePdf(const AFilePath: string);
+procedure TfMain.OpenStandalonePdf(const AFilePath: string;
+  const AReturnTo: TReturnScreen = rsNone);
 begin
   ClearSetSession;
+  FReturnTo := AReturnTo;
   LoadPdfFile(AFilePath);
 end; // OpenStandalonePdf
 
@@ -2600,11 +2762,17 @@ end; // OpenStandalonePdf
 //
 // I/P       : ASetId : Int64 - sets.id chosen in Manage Sets.
 //
+//             AStartIndex : Integer = 0 - Playlist item to load first.
+//
+//             AReturnTo : TReturnScreen = rsNone - The screen Escape returns
+//             to while this set is shown.
+//
 // O/P       : None
 //
 //***************************************************************************
 procedure TfMain.OpenSetSession(const ASetId: Int64;
-  const AStartIndex: Integer);
+  const AStartIndex: Integer = 0;
+  const AReturnTo: TReturnScreen = rsNone);
 var
   storedPath: string;
   fullPath: string;
@@ -2691,6 +2859,7 @@ begin
   end; // if
 
   FSetId := ASetId;
+  FReturnTo := AReturnTo;
   if skipped > 0 then
   begin
     ShowMessage(Format(

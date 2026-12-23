@@ -2,13 +2,19 @@
   Unit: Metronome.Transport
 
   A simple metronome. The click is a short sound generated in memory (no audio
-  file needed) and played on a background thread that schedules each beat from
-  the high-resolution performance counter, so the beat does not drift or wobble
-  with the user interface.
+  file needed). A background thread keeps one wave-out stream open and fills
+  its buffers with silence, mixing the click in at the exact sample where each
+  beat falls. The sound card's clock therefore sets the tempo, so the beat
+  does not drift or wobble with the user interface or the thread scheduler,
+  and the audio device is not reopened for every click (which is slow on
+  some tablets).
+
+  Optionally the first of every X beats is a stress beat, sounded as a bass
+  drum instead of the click.
 
   TMetronomeTransport wires the engine to a set of controls supplied by the
-  host form: play and stop buttons, tempo -/+ buttons, a tempo slider and a
-  read-out. Windows only (uses PlaySound).
+  host form: play and stop buttons, tempo -/+ buttons, a tempo slider, a
+  read-out and a stress-beat spin box. Windows only (uses the waveOut API).
 *******************************************************************************}
 unit Metronome.Transport;
 
@@ -16,26 +22,51 @@ interface
 
 uses
   System.SysUtils, System.Classes, System.SyncObjs,
-  FMX.Types, FMX.Controls, FMX.StdCtrls;
+  Winapi.MMSystem,
+  FMX.Types, FMX.Controls, FMX.StdCtrls, FMX.SpinBox;
 
 const
   METRONOME_MIN_TEMPO = 20;
   METRONOME_MAX_TEMPO = 300;
   METRONOME_DEFAULT_TEMPO = 100;
 
+  // Stress the first of every X beats; 1 means no stress beat.
+  METRONOME_MIN_STRESS = 1;
+  METRONOME_MAX_STRESS = 16;
+  METRONOME_DEFAULT_STRESS = 1;
+
+  // About 23 ms per buffer; six queued gives the driver ~140 ms of slack.
+  METRONOME_BUFFER_COUNT = 6;
+  METRONOME_BUFFER_SAMPLES = 1024;
+
 type
   TMetronomeThread = class(TThread)
   private
     FTempo: Integer;
-    FWav: TBytes;
+    FStressEvery: Integer;
+    FAppliedStressEvery: Integer;
+    FClick: TArray<SmallInt>;
+    FStress: TArray<SmallInt>;
     FWake: TEvent;
+    // The driver writes to these while they are queued, so they must stay
+    // at fixed addresses for the life of the stream.
+    FHeaders: array[0..METRONOME_BUFFER_COUNT - 1] of TWaveHdr;
+    FBuffers: array[0..METRONOME_BUFFER_COUNT - 1] of TArray<SmallInt>;
+    FSamplePos: Int64;
+    FLastBeat: Double;
+    FBeatCount: Int64;
+    FClickPos: Integer;
+    FStressPos: Integer;
+    procedure FillBuffer(var ABuffer: TArray<SmallInt>);
   protected
     procedure Execute; override;
     procedure TerminatedSet; override;
   public
-    constructor Create(const AWav: TBytes; const ATempo: Integer);
+    constructor Create(const AClick, AStress: TArray<SmallInt>;
+      const ATempo, AStressEvery: Integer);
     destructor Destroy; override;
     property Tempo: Integer read FTempo write FTempo;
+    property StressEvery: Integer read FStressEvery write FStressEvery;
   end;
 
   TMetronomeTransport = class(TComponent)
@@ -46,11 +77,16 @@ type
     FPlus: TButton;
     FSlider: TTrackBar;
     FTempoLabel: TLabel;
+    FStressBox: TSpinBox;
     FThread: TMetronomeThread;
-    FClickWav: TBytes;
+    FClick: TArray<SmallInt>;
+    FStress: TArray<SmallInt>;
     FTempo: Integer;
+    FStressEvery: Integer;
     FUpdatingUI: Boolean;
     procedure SetTempo(const AValue: Integer);
+    procedure SetStressEvery(const AValue: Integer);
+    procedure StressChange(Sender: TObject);
     procedure SetButtons;
     procedure PlayClick(Sender: TObject);
     procedure StopClick(Sender: TObject);
@@ -59,82 +95,53 @@ type
     procedure SliderChange(Sender: TObject);
   public
     constructor Create(AOwner: TComponent; APlay, AStop, AMinus,
-      APlus: TButton; ASlider: TTrackBar; ATempoLabel: TLabel); reintroduce;
+      APlus: TButton; ASlider: TTrackBar; ATempoLabel: TLabel;
+      AStressBox: TSpinBox); reintroduce;
     destructor Destroy; override;
     procedure Start;
     procedure Stop;
     procedure Toggle;
     function IsRunning: Boolean;
     property Tempo: Integer read FTempo write SetTempo;
+    property StressEvery: Integer read FStressEvery write SetStressEvery;
   end;
 
 implementation
 
 uses
   System.Math,
-  Winapi.Windows, Winapi.MMSystem;
+  Winapi.Windows,
+  FMX.EditBox;
 
 const
   CClickSampleRate = 44100;
   CClickMs = 35;
   CClickFreqHz = 1200;
+  CStressMs = 250;
+  CStressStartHz = 160;
+  CStressEndHz = 55;
 
 //***************************************************************************
 //
-// OPERATION : Build a short in-memory WAV file containing a woodblock-style
-//             click: a decaying tone with one overtone.
+// OPERATION : Build the samples of a short woodblock-style click: a decaying
+//             tone with one overtone.
 //
 // I/P       : None
 //
-// O/P       : TBytes - A complete 16-bit mono PCM WAV file.
+// O/P       : TArray<SmallInt> - 16-bit mono samples at CClickSampleRate.
 //
 //***************************************************************************
-function BuildClickWav: TBytes;
-type
-  TWavHeader = packed record
-    RiffId: array[0..3] of AnsiChar;
-    RiffSize: Cardinal;
-    WaveId: array[0..3] of AnsiChar;
-    FmtId: array[0..3] of AnsiChar;
-    FmtSize: Cardinal;
-    AudioFormat: Word;
-    Channels: Word;
-    SampleRate: Cardinal;
-    ByteRate: Cardinal;
-    BlockAlign: Word;
-    BitsPerSample: Word;
-    DataId: array[0..3] of AnsiChar;
-    DataSize: Cardinal;
-  end;
-
+function BuildClickSamples: TArray<SmallInt>;
 var
-  header: TWavHeader;
   sampleCount: Integer;
   i: Integer;
   t: Double;
   envelope: Double;
   value: Double;
-  sample: SmallInt;
 
 begin
   sampleCount := (CClickSampleRate * CClickMs) div 1000;
-
-  header.RiffId := 'RIFF';
-  header.RiffSize := SizeOf(TWavHeader) - 8 + Cardinal(sampleCount * 2);
-  header.WaveId := 'WAVE';
-  header.FmtId := 'fmt ';
-  header.FmtSize := 16;
-  header.AudioFormat := 1;
-  header.Channels := 1;
-  header.SampleRate := CClickSampleRate;
-  header.ByteRate := CClickSampleRate * 2;
-  header.BlockAlign := 2;
-  header.BitsPerSample := 16;
-  header.DataId := 'data';
-  header.DataSize := Cardinal(sampleCount * 2);
-
-  SetLength(Result, SizeOf(TWavHeader) + sampleCount * 2);
-  Move(header, Result[0], SizeOf(TWavHeader));
+  SetLength(Result, sampleCount);
 
   for i := 0 to sampleCount - 1 do
   begin
@@ -142,10 +149,60 @@ begin
     envelope := Exp(-t / 0.006);
     value := (Sin(2 * Pi * CClickFreqHz * t) +
       0.5 * Sin(2 * Pi * CClickFreqHz * 2 * t)) / 1.5;
-    sample := SmallInt(Round(value * envelope * 0.9 * 32767));
-    Move(sample, Result[SizeOf(TWavHeader) + i * 2], 2);
+    Result[i] := SmallInt(Round(value * envelope * 0.9 * 32767));
   end; // for
-end; // BuildClickWav
+end; // BuildClickSamples
+
+//***************************************************************************
+//
+// OPERATION : Build the samples of the stress beat: a bass drum.
+//
+//             The body is a tone sweeping quickly down from about 160 Hz to
+//             55 Hz, with its second harmonic added so that it is still
+//             heard on small tablet speakers that cannot reproduce deep bass.
+//             A short beater "knock" (a high tone plus noise, decaying in a
+//             few milliseconds) gives it a clear attack.
+//
+// I/P       : None
+//
+// O/P       : TArray<SmallInt> - 16-bit mono samples at CClickSampleRate.
+//
+//***************************************************************************
+function BuildStressSamples: TArray<SmallInt>;
+var
+  sampleCount: Integer;
+  i: Integer;
+  t: Double;
+  freq: Double;
+  phase: Double;
+  body: Double;
+  knock: Double;
+  value: Double;
+  seed: Cardinal;
+  noise: Double;
+
+begin
+  sampleCount := (CClickSampleRate * CStressMs) div 1000;
+  SetLength(Result, sampleCount);
+
+  phase := 0;
+  seed := 12345;
+  for i := 0 to sampleCount - 1 do
+  begin
+    t := i / CClickSampleRate;
+    freq := CStressEndHz + (CStressStartHz - CStressEndHz) * Exp(-t / 0.03);
+    phase := phase + 2 * Pi * freq / CClickSampleRate;
+    body := (Sin(phase) + 0.35 * Sin(2 * phase)) / 1.35 * Exp(-t / 0.09);
+
+    // Int64 arithmetic and the mask keep this safe with overflow checks on.
+    seed := (Int64(seed) * 1103515245 + 12345) and $7FFFFFFF;
+    noise := ((seed shr 16) and $7FFF) / 16383.5 - 1.0;
+    knock := (0.6 * Sin(2 * Pi * 700 * t) + 0.4 * noise) * Exp(-t / 0.004);
+
+    value := EnsureRange(0.85 * body + 0.35 * knock, -1.0, 1.0);
+    Result[i] := SmallInt(Round(value * 0.95 * 32767));
+  end; // for
+end; // BuildStressSamples
 
 { TMetronomeThread }
 
@@ -153,20 +210,29 @@ end; // BuildClickWav
 //
 // OPERATION : Create the (suspended) beat thread.
 //
-// I/P       : AWav : TBytes - The click sound to play on each beat.
+// I/P       : AClick : TArray<SmallInt> - The click to sound on each beat.
+//
+//             AStress : TArray<SmallInt> - The sound for a stress beat.
 //
 //             ATempo : Integer - Beats per minute.
+//
+//             AStressEvery : Integer - Stress the first of every this many
+//             beats; 1 or less means no stress beat.
 //
 // O/P       : None
 //
 //***************************************************************************
-constructor TMetronomeThread.Create(const AWav: TBytes;
-  const ATempo: Integer);
+constructor TMetronomeThread.Create(const AClick, AStress: TArray<SmallInt>;
+  const ATempo, AStressEvery: Integer);
 begin
   inherited Create(True);
   FreeOnTerminate := False;
-  FWav := AWav;
+  Priority := tpHigher;
+  FClick := AClick;
+  FStress := AStress;
   FTempo := ATempo;
+  FStressEvery := AStressEvery;
+  FAppliedStressEvery := AStressEvery;
   FWake := TEvent.Create(nil, True, False, '');
 end; // Create
 
@@ -202,12 +268,90 @@ end; // TerminatedSet
 
 //***************************************************************************
 //
-// OPERATION : Play a click on every beat until terminated.
+// OPERATION : Fill one buffer with the next stretch of the metronome sound:
+//             silence, with the click (or, on a stress beat, the bass drum)
+//             starting on the sample where each beat falls.
 //
-//             Each beat is timed from the previous beat's scheduled time (not
-//             the time it actually played), so timing errors do not
-//             accumulate. The tempo is re-read while waiting, so a tempo
-//             change takes effect within about 20 ms, even at slow tempos.
+//             Beats are counted in samples from the previous beat, so the
+//             tempo is exact and does not drift. The tempo and stress
+//             setting are re-read for every buffer, so a change is heard
+//             within a buffer or two. After a big tempo change the next beat
+//             could already be in the past; it is then played straight away
+//             and timing restarts from there. When the stress setting
+//             changes, the next beat becomes the stress beat.
+//
+//             The two sounds are mixed, so a bass drum still ringing when
+//             the next click starts is not cut off.
+//
+// I/P       : ABuffer : TArray<SmallInt> - The buffer to fill (its length
+//             is the number of samples written).
+//
+// O/P       : ABuffer - The filled buffer.
+//
+//***************************************************************************
+procedure TMetronomeThread.FillBuffer(var ABuffer: TArray<SmallInt>);
+var
+  samplesPerBeat: Double;
+  stressEvery: Integer;
+  i: Integer;
+  mixed: Integer;
+
+begin
+  samplesPerBeat := (CClickSampleRate * 60.0) /
+                    Max(FTempo, METRONOME_MIN_TEMPO);
+  stressEvery := FStressEvery;
+  if stressEvery <> FAppliedStressEvery then
+  begin
+    FAppliedStressEvery := stressEvery;
+    FBeatCount := 0;
+  end; // if
+
+  for i := 0 to High(ABuffer) do
+  begin
+    if FSamplePos >= FLastBeat + samplesPerBeat then
+    begin
+      FLastBeat := FLastBeat + samplesPerBeat;
+      if FSamplePos - FLastBeat >= samplesPerBeat then
+      begin
+        FLastBeat := FSamplePos;
+      end; // if
+
+      if (stressEvery > 1) and ((FBeatCount mod stressEvery) = 0) then
+      begin
+        FStressPos := 0;
+      end // if
+      else
+      begin
+        FClickPos := 0;
+      end; // else
+      Inc(FBeatCount);
+    end; // if
+
+    mixed := 0;
+    if FClickPos < Length(FClick) then
+    begin
+      mixed := mixed + FClick[FClickPos];
+      Inc(FClickPos);
+    end; // if
+    if FStressPos < Length(FStress) then
+    begin
+      mixed := mixed + FStress[FStressPos];
+      Inc(FStressPos);
+    end; // if
+    ABuffer[i] := SmallInt(EnsureRange(mixed, Low(SmallInt), High(SmallInt)));
+    Inc(FSamplePos);
+  end; // for
+end; // FillBuffer
+
+//***************************************************************************
+//
+// OPERATION : Stream the metronome sound until terminated.
+//
+//             Opens the default wave-out device once and keeps a ring of
+//             buffers queued on it. The device signals FWake each time it
+//             finishes a buffer; that buffer is refilled and queued again.
+//             If no audio device can be opened the thread simply ends and
+//             nothing is heard.
 //
 // I/P       : None
 //
@@ -216,58 +360,72 @@ end; // TerminatedSet
 //***************************************************************************
 procedure TMetronomeThread.Execute;
 var
-  freq: Int64;
-  lastClick: Int64;
-  target: Int64;
-  now: Int64;
-  interval: Int64;
-  waitMs: Int64;
-  tempo: Integer;
+  format: TWaveFormatEx;
+  waveOut: HWAVEOUT;
+  i: Integer;
+  nextIndex: Integer;
 
 begin
-  timeBeginPeriod(1);
+  FillChar(format, SizeOf(format), 0);
+  format.wFormatTag := WAVE_FORMAT_PCM;
+  format.nChannels := 1;
+  format.nSamplesPerSec := CClickSampleRate;
+  format.wBitsPerSample := 16;
+  format.nBlockAlign := SizeOf(SmallInt);
+  format.nAvgBytesPerSec := CClickSampleRate * SizeOf(SmallInt);
+  format.cbSize := 0;
+
+  if waveOutOpen(@waveOut, WAVE_MAPPER, @format, DWORD_PTR(FWake.Handle), 0,
+                 CALLBACK_EVENT) <> MMSYSERR_NOERROR then
+  begin
+    Exit;
+  end; // if
+
   try
-    QueryPerformanceFrequency(freq);
-    QueryPerformanceCounter(now);
+    FSamplePos := 0;
+    FBeatCount := 0;
+    FClickPos := Length(FClick);
+    FStressPos := Length(FStress);
+    // Start so that the first click falls on the very first sample.
+    FLastBeat := -(CClickSampleRate * 60.0) /
+                 Max(FTempo, METRONOME_MIN_TEMPO);
 
-    tempo := Max(FTempo, METRONOME_MIN_TEMPO);
-    // Start so that the first click is due immediately.
-    lastClick := now - (freq * 60) div tempo;
+    for i := 0 to METRONOME_BUFFER_COUNT - 1 do
+    begin
+      SetLength(FBuffers[i], METRONOME_BUFFER_SAMPLES);
+      FillChar(FHeaders[i], SizeOf(TWaveHdr), 0);
+      FHeaders[i].lpData := @FBuffers[i][0];
+      FHeaders[i].dwBufferLength := METRONOME_BUFFER_SAMPLES *
+                                    SizeOf(SmallInt);
+      waveOutPrepareHeader(waveOut, @FHeaders[i], SizeOf(TWaveHdr));
+      FillBuffer(FBuffers[i]);
+      waveOutWrite(waveOut, @FHeaders[i], SizeOf(TWaveHdr));
+    end; // for
 
+    // Buffers finish in the order they were queued.
+    nextIndex := 0;
     while not Terminated do
     begin
-      tempo := Max(FTempo, METRONOME_MIN_TEMPO);
-      interval := (freq * 60) div tempo;
-      target := lastClick + interval;
-      QueryPerformanceCounter(now);
-
-      if now >= target then
+      FWake.WaitFor(100);
+      FWake.ResetEvent;
+      while (not Terminated) and
+            ((FHeaders[nextIndex].dwFlags and WHDR_DONE) <> 0) do
       begin
-        PlaySound(PChar(@FWav[0]), 0,
-          SND_MEMORY or SND_ASYNC or SND_NODEFAULT);
-        if (now - target) > interval then
-        begin
-          // Fell badly behind (system stall); resynchronise.
-          lastClick := now;
-        end // if
-        else
-        begin
-          lastClick := target;
-        end; // else
-      end // if
-      else
-      begin
-        waitMs := ((target - now) * 1000) div freq;
-        if waitMs > 3 then
-        begin
-          FWake.WaitFor(Cardinal(Min(waitMs - 2, 20)));
-        end; // if
-        // Within about 3 ms of the beat: loop round and spin for accuracy.
-      end; // else
+        FillBuffer(FBuffers[nextIndex]);
+        waveOutWrite(waveOut, @FHeaders[nextIndex], SizeOf(TWaveHdr));
+        nextIndex := (nextIndex + 1) mod METRONOME_BUFFER_COUNT;
+      end; // while
     end; // while
   finally
-    PlaySound(nil, 0, 0);
-    timeEndPeriod(1);
+    waveOutReset(waveOut);
+    for i := 0 to METRONOME_BUFFER_COUNT - 1 do
+    begin
+      if (FHeaders[i].dwFlags and WHDR_PREPARED) <> 0 then
+      begin
+        waveOutUnprepareHeader(waveOut, @FHeaders[i], SizeOf(TWaveHdr));
+      end; // if
+    end; // for
+    waveOutClose(waveOut);
   end; // try
 end; // Execute
 
@@ -278,7 +436,8 @@ end; // Execute
 // OPERATION : Create the metronome and attach it to the host's controls.
 //
 //             The transport takes over the OnClick / OnChange events of the
-//             supplied controls. The slider is configured for 20..300 bpm.
+//             supplied controls. The slider is configured for 20..300 bpm
+//             and the stress spin box for 1..16 beats.
 //
 // I/P       : AOwner : TComponent - Owner (normally the host form).
 //
@@ -290,11 +449,15 @@ end; // Execute
 //
 //             ATempoLabel : TLabel - Tempo read-out.
 //
+//             AStressBox : TSpinBox - Stress the first of every this many
+//             beats (1 = no stress beat).
+//
 // O/P       : None
 //
 //***************************************************************************
 constructor TMetronomeTransport.Create(AOwner: TComponent; APlay, AStop,
-  AMinus, APlus: TButton; ASlider: TTrackBar; ATempoLabel: TLabel);
+  AMinus, APlus: TButton; ASlider: TTrackBar; ATempoLabel: TLabel;
+  AStressBox: TSpinBox);
 begin
   inherited Create(AOwner);
   FPlay := APlay;
@@ -303,7 +466,9 @@ begin
   FPlus := APlus;
   FSlider := ASlider;
   FTempoLabel := ATempoLabel;
-  FClickWav := BuildClickWav;
+  FStressBox := AStressBox;
+  FClick := BuildClickSamples;
+  FStress := BuildStressSamples;
   FThread := nil;
   FUpdatingUI := False;
 
@@ -312,13 +477,19 @@ begin
   FSlider.Frequency := 1;
   FSlider.SmallChange := 1;
 
+  FStressBox.Min := METRONOME_MIN_STRESS;
+  FStressBox.Max := METRONOME_MAX_STRESS;
+  FStressBox.Increment := 1;
+
   FPlay.OnClick := PlayClick;
   FStop.OnClick := StopClick;
   FMinus.OnClick := MinusClick;
   FPlus.OnClick := PlusClick;
   FSlider.OnChange := SliderChange;
+  FStressBox.OnChange := StressChange;
 
   SetTempo(METRONOME_DEFAULT_TEMPO);
+  SetStressEvery(METRONOME_DEFAULT_STRESS);
   SetButtons;
 end; // Create
 
@@ -338,6 +509,7 @@ begin
   FMinus.OnClick := nil;
   FPlus.OnClick := nil;
   FSlider.OnChange := nil;
+  FStressBox.OnChange := nil;
   Stop;
   inherited Destroy;
 end; // Destroy
@@ -372,6 +544,54 @@ end; // SetTempo
 
 //***************************************************************************
 //
+// OPERATION : Set how often the stress beat sounds (clamped to 1..16), and
+//             update the spin box and, when running, the beat thread.
+//
+// I/P       : AValue : Integer - Stress the first of every this many beats;
+//             1 means no stress beat.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TMetronomeTransport.SetStressEvery(const AValue: Integer);
+begin
+  FStressEvery := EnsureRange(AValue, METRONOME_MIN_STRESS,
+                              METRONOME_MAX_STRESS);
+
+  FUpdatingUI := True;
+  try
+    FStressBox.Value := FStressEvery;
+  finally
+    FUpdatingUI := False;
+  end; // try
+
+  if FThread <> nil then
+  begin
+    FThread.StressEvery := FStressEvery;
+  end; // if
+end; // SetStressEvery
+
+//***************************************************************************
+//
+// OPERATION : Follow the stress spin box when the user changes it.
+//
+// I/P       : Sender : TObject - The spin box.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TMetronomeTransport.StressChange(Sender: TObject);
+begin
+  if FUpdatingUI then
+  begin
+    Exit;
+  end; // if
+
+  SetStressEvery(Round(FStressBox.Value));
+end; // StressChange
+
+//***************************************************************************
+//
 // OPERATION : Enable the start button when stopped and the stop button when
 //             running.
 //
@@ -402,7 +622,7 @@ begin
     Exit;
   end; // if
 
-  FThread := TMetronomeThread.Create(FClickWav, FTempo);
+  FThread := TMetronomeThread.Create(FClick, FStress, FTempo, FStressEvery);
   FThread.Start;
   SetButtons;
 end; // Start
