@@ -17,6 +17,11 @@
 
   Optional OnTurnForward / OnTurnBack let the host apply set-aware navigation
   instead of calling NextPage / PreviousPage on the viewer alone.
+
+  DeadZoneTop makes a strip along the top of the viewer "dead": a press that
+  starts there never turns the page. The host uses it while a tool bar is
+  showing, so a finger that lands just below the tool bar (aiming at one of
+  its buttons) does not change page.
 *******************************************************************************}
 unit Score.PageTurn.Touch;
 
@@ -39,6 +44,7 @@ type
     FSavedSelectionEnabled: Boolean;
     FTracking: Boolean;
     FEnabled: Boolean;
+    FDeadZoneTop: Single;
     FStart: TPointF;
     FOnTurnForward: TNotifyEvent;
     FOnTurnBack: TNotifyEvent;
@@ -58,6 +64,7 @@ type
     constructor Create(AViewer: TPdfViewer);
     destructor Destroy; override;
     property Enabled: Boolean read FEnabled write SetEnabled;
+    property DeadZoneTop: Single read FDeadZoneTop write FDeadZoneTop;
     property OnTurnForward: TNotifyEvent read FOnTurnForward write FOnTurnForward;
     property OnTurnBack: TNotifyEvent read FOnTurnBack write FOnTurnBack;
   end;
@@ -309,6 +316,9 @@ end; // SetEnabled
 //
 // OPERATION : Start a page turn from a left-button or finger press.
 //
+//             A press inside the top DeadZoneTop pixels of the viewer is
+//             ignored.
+//
 // I/P       : Sender : TObject - The viewer.
 //
 //             Button : TMouseButton - Button that went down.
@@ -334,6 +344,13 @@ begin
   end; // if
 
   if (FViewer = nil) or (not FViewer.IsDocumentLoaded) then
+  begin
+    Exit;
+  end; // if
+
+  // A press in the dead strip is not tracked, so it cannot turn the page
+  // when released (nor start a swipe).
+  if Y < FDeadZoneTop then
   begin
     Exit;
   end; // if

@@ -1349,19 +1349,167 @@ end;
 
 //***************************************************************************
 //
-//  OPERATION :
+// OPERATION : Delete the selected score from the catalogue, after
+//             confirmation.
 //
-//  I/P       :
+//             Refused when the score is used in a set, either directly or
+//             through one of its audio links; the sets are named so the user
+//             can remove it from them first.
 //
-//  O/P       :
+//             Only the score's audio links and its scores row are deleted
+//             (the database also drops what hangs off them: audio page
+//             turns and annotation history). The PDF and audio files on
+//             disk, and the audio entries in Manage Audio, are kept. The
+//             score's annotations are stored in its row, so they are lost.
 //
-
+//             Afterwards the next row (or, at the end, the previous one) is
+//             selected.
+//
+// I/P       : Sender : TObject - The Delete button.
+//
+// O/P       : None
+//
+//***************************************************************************
 procedure TfManageScores.bDeleteClick(Sender: TObject);
+var
+  row : Integer;
+  scoreId : Int64;
+  nextId : Int64;
+  title : String;
+  linkCount : Integer;
+  setNames : TStringList;
+  setText : String;
+  linkText : String;
+
 begin
-  // this will delete the row and any link to a audio file/s.
-  // It will not delete the actual PDF (or any linked the audio file/s)
-  // The row can not be deleted if it is in a set
-end;
+  row := sgFiles.Selected;
+  if (row < 0) or (row >= Length(recordDetails)) then
+  begin
+    Exit;
+  end; // if
+
+  scoreId := recordDetails[row].Id;
+  title := sgFiles.Cells[1, row];
+
+  setNames := TStringList.Create;
+  try
+    DataModule1.query.Close;
+    DataModule1.query.SQL.Text :=
+      'SELECT DISTINCT sets.name FROM set_items ' +
+      'JOIN sets ON sets.id = set_items.idSet ' +
+      'WHERE set_items.idScore = :idScore ' +
+      'OR set_items.idLinking IN ' +
+      '(SELECT id FROM linking WHERE idScore = :idLinkScore) ' +
+      'ORDER BY sets.name';
+    DataModule1.query.ParamByName('idScore').AsLargeInt := scoreId;
+    DataModule1.query.ParamByName('idLinkScore').AsLargeInt := scoreId;
+    DataModule1.query.Open;
+    try
+      while not DataModule1.query.Eof do
+      begin
+        setNames.Add('  ' + DataModule1.query.FieldByName('name').AsString);
+        DataModule1.query.Next;
+      end; // while
+    finally
+      DataModule1.query.Close;
+    end; // try
+
+    if setNames.Count > 0 then
+    begin
+      if setNames.Count = 1 then
+      begin
+        setText := 'this set';
+      end // if
+      else
+      begin
+        setText := Format('these %d sets', [setNames.Count]);
+      end; // else
+      TDialogServiceSync.MessageDialog(
+        '"' + title + '" cannot be deleted because it is used in ' +
+        setText + ':' + sLineBreak + TrimRight(setNames.Text) +
+        sLineBreak + sLineBreak + 'Remove it from the set(s) first.',
+        TMsgDlgType.mtWarning, [TMsgDlgBtn.mbOK], TMsgDlgBtn.mbOK, 0);
+      Exit;
+    end; // if
+  finally
+    setNames.Free;
+  end; // try
+
+  DataModule1.query.SQL.Text :=
+    'SELECT COUNT(*) AS linkCount FROM linking WHERE idScore = :idScore';
+  DataModule1.query.ParamByName('idScore').AsLargeInt := scoreId;
+  DataModule1.query.Open;
+  try
+    linkCount := DataModule1.query.FieldByName('linkCount').AsInteger;
+  finally
+    DataModule1.query.Close;
+  end; // try
+
+  case linkCount of
+    0:
+    begin
+      linkText := 'It has no linked audio.';
+    end; // 0
+    1:
+    begin
+      linkText := 'It is linked to 1 audio file; that link will be removed.';
+    end; // 1
+  else
+    begin
+      linkText := Format('It is linked to %d audio files; those links ' +
+                         'will be removed.', [linkCount]);
+    end; // else
+  end; // case
+
+  if TDialogServiceSync.MessageDialog(
+       'Delete score "' + title + '"?' + sLineBreak + sLineBreak +
+       linkText + sLineBreak + sLineBreak +
+       'The PDF file, the audio files and their Manage Audio entries ' +
+       'are kept. Any annotations on this score will be lost.',
+       TMsgDlgType.mtConfirmation,
+       [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo],
+       TMsgDlgBtn.mbNo, 0) <> mrYes then
+  begin
+    Exit;
+  end; // if
+
+  if row + 1 < Length(recordDetails) then
+  begin
+    nextId := recordDetails[row + 1].Id;
+  end // if
+  else if row > 0 then
+  begin
+    nextId := recordDetails[row - 1].Id;
+  end // else if
+  else
+  begin
+    nextId := -1;
+  end; // else
+
+  DataModule1.connection.StartTransaction;
+  try
+    DataModule1.query.SQL.Text :=
+      'DELETE FROM linking WHERE idScore = :idScore';
+    DataModule1.query.ParamByName('idScore').AsLargeInt := scoreId;
+    DataModule1.query.ExecSQL;
+
+    DataModule1.query.SQL.Text := 'DELETE FROM scores WHERE id = :id';
+    DataModule1.query.ParamByName('id').AsLargeInt := scoreId;
+    DataModule1.query.ExecSQL;
+
+    DataModule1.connection.Commit;
+  except
+    on E: Exception do
+    begin
+      DataModule1.connection.Rollback;
+      FMX.Dialogs.ShowMessage('The score could not be deleted.' +
+        sLineBreak + sLineBreak + E.Message);
+      Exit;
+    end; // on
+  end; // try
+
+  LoadRecords(nextId);
+end; // bDeleteClick
 
 //***************************************************************************
 //

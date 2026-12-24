@@ -962,19 +962,176 @@ end;
 
 //***************************************************************************
 //
-//  OPERATION :
+// OPERATION : Delete the selected audio from the catalogue, after
+//             confirmation.
 //
-//  I/P       :
+//             The prompt says how many scores the audio is linked to and
+//             how many sets use it through one of those links.
 //
-//  O/P       :
+//             Only the audio's score links and its audio row are deleted
+//             (the database also drops the links' audio page turns). Set
+//             items that play a score with this audio are kept, as plain
+//             score items, so no set loses a score. Scores that last played
+//             this audio forget that choice and fall back to their default.
+//             A score whose default audio this was gets its remaining link
+//             with the lowest id (linked earliest) as the new default. The audio file on
+//             disk, and the scores, are kept.
+//
+//             Afterwards the next row (or, at the end, the previous one) is
+//             selected.
+//
+// I/P       : Sender : TObject - The Delete button.
+//
+// O/P       : None
 //
 //***************************************************************************
 procedure TfManageAudio.bDeleteClick(Sender: TObject);
+var
+  row : Integer;
+  audioId : Int64;
+  nextId : Int64;
+  title : String;
+  scoreCount : Integer;
+  setCount : Integer;
+  usageText : String;
+
 begin
-  // this will delete the row and any link to an audio file.
-  // It will not delete the audio file itself.
-  // The row can not be immediately deleted if it is linked to a PDF
-end;
+  row := sgFiles.Selected;
+  if (row < 0) or (row >= Length(recordDetails)) then
+  begin
+    Exit;
+  end; // if
+
+  audioId := recordDetails[row].Id;
+  title := sgFiles.Cells[1, row];
+
+  DataModule1.query.Close;
+  DataModule1.query.SQL.Text :=
+    'SELECT ' +
+    '(SELECT COUNT(DISTINCT idScore) FROM linking ' +
+    ' WHERE idAudio = :idScoreAudio) AS scoreCount, ' +
+    '(SELECT COUNT(DISTINCT set_items.idSet) FROM set_items ' +
+    ' JOIN linking ON linking.id = set_items.idLinking ' +
+    ' WHERE linking.idAudio = :idSetAudio) AS setCount';
+  DataModule1.query.ParamByName('idScoreAudio').AsLargeInt := audioId;
+  DataModule1.query.ParamByName('idSetAudio').AsLargeInt := audioId;
+  DataModule1.query.Open;
+  try
+    scoreCount := DataModule1.query.FieldByName('scoreCount').AsInteger;
+    setCount := DataModule1.query.FieldByName('setCount').AsInteger;
+  finally
+    DataModule1.query.Close;
+  end; // try
+
+  case scoreCount of
+    0:
+    begin
+      usageText := 'It is not linked to any scores.';
+    end; // 0
+    1:
+    begin
+      usageText := 'It is linked to 1 score; that link will be removed.';
+    end; // 1
+  else
+    begin
+      usageText := Format('It is linked to %d scores; those links will ' +
+                          'be removed.', [scoreCount]);
+    end; // else
+  end; // case
+
+  if setCount = 1 then
+  begin
+    usageText := usageText + sLineBreak + sLineBreak +
+      'It is also used in 1 set. The set keeps its score, but will no ' +
+      'longer play this audio.';
+  end // if
+  else if setCount > 1 then
+  begin
+    usageText := usageText + sLineBreak + sLineBreak +
+      Format('It is also used in %d sets. The sets keep their scores, ' +
+             'but will no longer play this audio.', [setCount]);
+  end; // else if
+
+  if TDialogServiceSync.MessageDialog(
+       'Delete audio "' + title + '"?' + sLineBreak + sLineBreak +
+       usageText + sLineBreak + sLineBreak +
+       'The audio file and the scores are kept.',
+       TMsgDlgType.mtConfirmation,
+       [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo],
+       TMsgDlgBtn.mbNo, 0) <> mrYes then
+  begin
+    Exit;
+  end; // if
+
+  if row + 1 < Length(recordDetails) then
+  begin
+    nextId := recordDetails[row + 1].Id;
+  end // if
+  else if row > 0 then
+  begin
+    nextId := recordDetails[row - 1].Id;
+  end // else if
+  else
+  begin
+    nextId := -1;
+  end; // else
+
+  DataModule1.connection.StartTransaction;
+  try
+    // A set item is either a score or a score+audio link; keep the score.
+    DataModule1.query.SQL.Text :=
+      'UPDATE set_items ' +
+      'SET idScore = (SELECT linking.idScore FROM linking ' +
+      '               WHERE linking.id = set_items.idLinking), ' +
+      'idLinking = NULL ' +
+      'WHERE idLinking IN (SELECT id FROM linking WHERE idAudio = :idAudio)';
+    DataModule1.query.ParamByName('idAudio').AsLargeInt := audioId;
+    DataModule1.query.ExecSQL;
+
+    DataModule1.query.SQL.Text :=
+      'UPDATE scores SET idLastAudio = NULL WHERE idLastAudio = :idAudio';
+    DataModule1.query.ParamByName('idAudio').AsLargeInt := audioId;
+    DataModule1.query.ExecSQL;
+
+    // Where this audio was a score's default, the score's remaining link
+    // with the lowest id (the one linked earliest, so presumably the most
+    // important) becomes its default instead.
+    DataModule1.query.SQL.Text :=
+      'UPDATE linking SET defaultAudio = 1 ' +
+      'WHERE idAudio <> :idAudio ' +
+      'AND id = (SELECT MIN(other.id) FROM linking other ' +
+      '          WHERE other.idScore = linking.idScore ' +
+      '          AND other.idAudio <> :idOtherAudio) ' +
+      'AND idScore IN (SELECT idScore FROM linking ' +
+      '                WHERE idAudio = :idDeletedAudio ' +
+      '                AND defaultAudio = 1)';
+    DataModule1.query.ParamByName('idAudio').AsLargeInt := audioId;
+    DataModule1.query.ParamByName('idOtherAudio').AsLargeInt := audioId;
+    DataModule1.query.ParamByName('idDeletedAudio').AsLargeInt := audioId;
+    DataModule1.query.ExecSQL;
+
+    DataModule1.query.SQL.Text :=
+      'DELETE FROM linking WHERE idAudio = :idAudio';
+    DataModule1.query.ParamByName('idAudio').AsLargeInt := audioId;
+    DataModule1.query.ExecSQL;
+
+    DataModule1.query.SQL.Text := 'DELETE FROM audio WHERE id = :id';
+    DataModule1.query.ParamByName('id').AsLargeInt := audioId;
+    DataModule1.query.ExecSQL;
+
+    DataModule1.connection.Commit;
+  except
+    on E: Exception do
+    begin
+      DataModule1.connection.Rollback;
+      FMX.Dialogs.ShowMessage('The audio could not be deleted.' +
+        sLineBreak + sLineBreak + E.Message);
+      Exit;
+    end; // on
+  end; // try
+
+  LoadRecords(nextId);
+end; // bDeleteClick
 
 //***************************************************************************
 //

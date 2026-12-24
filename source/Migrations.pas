@@ -209,6 +209,28 @@ end; // AddMigration004
 
 //***************************************************************************
 //
+// OPERATION : Migration 5: remember, per score, the metronome settings last
+//             used with it (beats per minute, and stress every X beats).
+//
+//             NULL means the metronome has not been used with the score;
+//             the metronome then keeps its current settings. Like
+//             idLastAudio, these are local preferences and are not exported.
+//
+// I/P       : AMigrator : TDBMigrator - Migrator to register with.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure AddMigration005(AMigrator: TDBMigrator);
+begin
+  AMigrator.AddSQL(5, 'add scores metronome settings', [
+    'ALTER TABLE scores ADD COLUMN metronomeTempo INTEGER',
+    'ALTER TABLE scores ADD COLUMN metronomeStressEvery INTEGER'
+  ]);
+end; // AddMigration005
+
+//***************************************************************************
+//
 // OPERATION : Describe the baseline tables and columns that a database
 //             created before migrations must have, to be adopted at
 //             migration 1.
@@ -252,7 +274,8 @@ begin
   AddMigration002(AMigrator);
   AddMigration003(AMigrator);
   AddMigration004(AMigrator);
-  // Add new migrations here: AddMigration005(AMigrator); ...
+  AddMigration005(AMigrator);
+  // Add new migrations here: AddMigration006(AMigrator); ...
 end; // RegisterMigrations
 
 //***************************************************************************

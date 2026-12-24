@@ -176,7 +176,12 @@ type
     FFillingAudio: Boolean;
     FSizingAudioCombo: Boolean;
     FReturnTo: TReturnScreen;
+    // scores.id whose metronome settings the open metronome is using (-1
+    // when the metronome is closed or the PDF is not in the catalogue).
+    FMetronomeScoreId: Int64;
     procedure SizeAudioCombo(Sender: TObject);
+    procedure ApplyScoreMetronome;
+    procedure SaveScoreMetronome;
     procedure SetAnnotating;
     procedure ShowToolbar(const AKind: TToolbarKind);
     procedure UpdateToolbarVisibility;
@@ -293,6 +298,7 @@ begin
   FCurrentPdfPath := '';
   FScoreId := -1;
   FReturnTo := rsNone;
+  FMetronomeScoreId := -1;
   ClearSetSession;
   FAnnotations := TScoreAnnotations.Create;
   FAnnotations.OnChanged := AnnotationsChanged;
@@ -454,13 +460,34 @@ end; // SizeAudioCombo
 //
 //             Any open menu panel is hidden while a tool bar is showing.
 //
+//             While a tool bar is showing, the strip of the viewer just
+//             below it is a dead zone for page turning.
+//
 // I/P       : None
 //
 // O/P       : None
 //
 //***************************************************************************
 procedure TfMain.UpdateToolbarVisibility;
+const
+  // Height of the strip below a showing tool bar where a press never turns
+  // the page: a little more than the 36 px tool bar, so a finger that lands
+  // just under it (aiming at a button) is not taken as a page turn.
+  CToolbarDeadZone = 48;
+
 begin
+  if FPageTurn <> nil then
+  begin
+    if FActiveToolbar = tkNone then
+    begin
+      FPageTurn.DeadZoneTop := 0;
+    end // if
+    else
+    begin
+      FPageTurn.DeadZoneTop := CToolbarDeadZone;
+    end; // else
+  end; // if
+
   tbAnnotations.Visible := FActiveToolbar = tkAnnotations;
   tbMetronome.Visible := FActiveToolbar = tkMetronome;
   tbPlayAudio.Visible := FActiveToolbar = tkPlayAudio;
@@ -487,7 +514,9 @@ end; // UpdateToolbarVisibility
 //             bars when AKind is tkNone.
 //
 //             Leaving the annotations tool bar saves the annotations and
-//             ends annotating mode.
+//             ends annotating mode. Opening the metronome applies the
+//             score's remembered metronome settings; closing it stores the
+//             settings against the score and stops it.
 //
 // I/P       : AKind : TToolbarKind - The tool bar to show.
 //
@@ -511,7 +540,14 @@ begin
   if (FActiveToolbar = tkMetronome) and (AKind <> tkMetronome) and
      (FMetronome <> nil) then
   begin
+    SaveScoreMetronome;
+    FMetronomeScoreId := -1;
     FMetronome.Stop;
+  end; // if
+
+  if (FActiveToolbar <> tkMetronome) and (AKind = tkMetronome) then
+  begin
+    ApplyScoreMetronome;
   end; // if
 
   annotating := AKind = tkAnnotations;
@@ -606,6 +642,7 @@ begin
   SaveLastSession;
 
   SaveAnnotationsIfNeeded;
+  SaveScoreMetronome;
 
   if FMetronome <> nil then
   begin
@@ -1118,6 +1155,97 @@ begin
   HideRightMenu;
   ShowToolbar(tkMetronome);
 end; // bMetronomeClick
+
+//***************************************************************************
+//
+// OPERATION : Load the metronome settings last used with the score on
+//             screen into the metronome, and remember that score as the
+//             one the settings belong to.
+//
+//             A score that has never been used with the metronome has no
+//             remembered speed (NULL); it then gets the speed from its
+//             tempo field (scores.tempo, e.g. "96" or "96 bpm"), or, when
+//             that is empty or holds no usable number, the speed the
+//             metronome was last set to. A stress setting that has never
+//             been stored is likewise left as it is. When the metronome is
+//             playing it carries straight on with the new settings.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ApplyScoreMetronome;
+var
+  value: Variant;
+  bpm: Integer;
+
+begin
+  FMetronomeScoreId := -1;
+  if (FMetronome = nil) or (FPdfViewer = nil) or
+     (not FPdfViewer.IsDocumentLoaded) then
+  begin
+    Exit;
+  end; // if
+
+  FMetronomeScoreId := CurrentScoreId;
+  if FMetronomeScoreId < 0 then
+  begin
+    Exit;
+  end; // if
+
+  value := DataModule1.connection.ExecSQLScalar(
+    'SELECT metronomeTempo FROM scores WHERE id = :pId',
+    [FMetronomeScoreId]);
+  if not VarIsNull(value) then
+  begin
+    FMetronome.Tempo := value;
+  end // if
+  else
+  begin
+    // First use with this score: start from the tempo written on it.
+    value := DataModule1.connection.ExecSQLScalar(
+      'SELECT tempo FROM scores WHERE id = :pId', [FMetronomeScoreId]);
+    if (not VarIsNull(value)) and TryParseTempo(VarToStr(value), bpm) then
+    begin
+      FMetronome.Tempo := bpm;
+    end; // if
+  end; // else
+
+  value := DataModule1.connection.ExecSQLScalar(
+    'SELECT metronomeStressEvery FROM scores WHERE id = :pId',
+    [FMetronomeScoreId]);
+  if not VarIsNull(value) then
+  begin
+    FMetronome.StressEvery := value;
+  end; // if
+end; // ApplyScoreMetronome
+
+//***************************************************************************
+//
+// OPERATION : Store the metronome's current settings against the score they
+//             are being used with.
+//
+//             Does nothing when the metronome is closed, or the PDF on
+//             screen is not in the catalogue.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.SaveScoreMetronome;
+begin
+  if (FMetronome = nil) or (FMetronomeScoreId < 0) then
+  begin
+    Exit;
+  end; // if
+
+  DataModule1.connection.ExecSQL(
+    'UPDATE scores SET metronomeTempo = :pTempo, ' +
+    'metronomeStressEvery = :pStress WHERE id = :pId',
+    [FMetronome.Tempo, FMetronome.StressEvery, FMetronomeScoreId]);
+end; // SaveScoreMetronome
 
 //***************************************************************************
 //
@@ -3183,6 +3311,14 @@ begin
       SetAnnotating;
     end; // if
 
+    // The metronome stays open (and playing) across a change of PDF; its
+    // settings are stored against the outgoing score, and the incoming
+    // score's settings are applied once it has loaded.
+    if FActiveToolbar = tkMetronome then
+    begin
+      SaveScoreMetronome;
+    end; // if
+
     if not TFile.Exists(AFilePath) then
     begin
       ShowMessage('File not found: ' + AFilePath);
@@ -3195,6 +3331,10 @@ begin
       FCurrentPdfPath := AFilePath;
       Caption := 'KED PDF Viewer - ' + TPath.GetFileName(AFilePath);
       LoadAnnotationsForCurrentPdf;
+      if FActiveToolbar = tkMetronome then
+      begin
+        ApplyScoreMetronome;
+      end; // if
       UpdateStatusBar;
       SetAnnotating;
       SaveLastSession;
@@ -3208,6 +3348,7 @@ begin
         ShowMessage('Error loading PDF: ' + E.Message);
         FAnnotations.Clear;
         FScoreId := -1;
+        FMetronomeScoreId := -1;
         SyncMarkupOverlayPage;
         UpdateStatusBar;
         SetAnnotating;

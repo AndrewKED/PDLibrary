@@ -39,6 +39,10 @@ const
   METRONOME_BUFFER_COUNT = 6;
   METRONOME_BUFFER_SAMPLES = 1024;
 
+// Pick a metronome speed out of free text such as '96', '96 bpm' or
+// '6/8 at 96'. False when the text holds no usable number.
+function TryParseTempo(const AText: string; out ABpm: Integer): Boolean;
+
 type
   TMetronomeThread = class(TThread)
   private
@@ -120,6 +124,61 @@ const
   CStressMs = 250;
   CStressStartHz = 160;
   CStressEndHz = 55;
+
+//***************************************************************************
+//
+// OPERATION : Pick a metronome speed out of a score's free-text tempo.
+//
+//             The text is scanned for runs of digits; the first run whose
+//             value lies within the metronome's range (20..300 bpm) is
+//             used. Numbers outside the range are skipped, so the "6" in
+//             "6/8 at 96" is ignored. A range such as "100-120" gives its
+//             first figure.
+//
+// I/P       : AText : string - The tempo as typed, e.g. '96', '96 bpm'.
+//
+// O/P       : Boolean - True when a usable number was found.
+//
+//             ABpm : Integer - The speed; 0 when none was found.
+//
+//***************************************************************************
+function TryParseTempo(const AText: string; out ABpm: Integer): Boolean;
+var
+  i: Integer;
+  value: Integer;
+  inNumber: Boolean;
+
+begin
+  Result := False;
+  ABpm := 0;
+  value := 0;
+  inNumber := False;
+
+  // The extra trailing step closes a number that runs to the end of the text.
+  for i := 1 to Length(AText) + 1 do
+  begin
+    if (i <= Length(AText)) and CharInSet(AText[i], ['0'..'9']) then
+    begin
+      if value < 100000 then
+      begin
+        value := value * 10 + Ord(AText[i]) - Ord('0');
+      end; // if
+      inNumber := True;
+    end // if
+    else
+    begin
+      if inNumber and (value >= METRONOME_MIN_TEMPO) and
+         (value <= METRONOME_MAX_TEMPO) then
+      begin
+        ABpm := value;
+        Result := True;
+        Exit;
+      end; // if
+      value := 0;
+      inNumber := False;
+    end; // else
+  end; // for
+end; // TryParseTempo
 
 //***************************************************************************
 //
