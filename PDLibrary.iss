@@ -1,5 +1,5 @@
 #define MyAppName "Pipes & Drums Library"
-#define MyAppVersion "1.20.0"
+#define MyAppVersion "1.21.0"
 #define Year GetDateTimeString('yyyy', '', '');
 #define MyAppPublisher "KED Software"
 
