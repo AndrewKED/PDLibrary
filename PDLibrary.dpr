@@ -41,7 +41,7 @@ uses
   Opacity.Form in 'source\Opacity.Form.pas' {fOpacity},
   Colour.Form in 'source\Colour.Form.pas' {fColour},
   NameSearch.Form in 'source\NameSearch.Form.pas' {fNameSearch},
-  ScoreFilter.Form in 'source\ScoreFilter.Form.pas' {fScoreFilter},
+  AudioFilter.Form in 'source\AudioFilter.Form.pas' {fAudioFilter},
   Character_Ops in '..\..\DUnits12\Character_Ops.pas',
   SelectPDFs.Form in 'source\SelectPDFs.Form.pas' {fSelectPDF},
   ScorePreview.Form in 'source\ScorePreview.Form.pas' {fScorePreview},
@@ -54,10 +54,12 @@ uses
   Migrations in 'source\Migrations.pas',
   DBMigration_Ops in '..\..\DUnits12\DBMigration_Ops.pas',
   Pdl.Select in 'source\Pdl.Select.pas',
+  Catalogue.Files in 'source\Catalogue.Files.pas',
   Pdl.Package in 'source\Pdl.Package.pas',
   Pdl.Importer in 'source\Pdl.Importer.pas',
   Import.Prompt in 'source\Import.Prompt.pas',
-  Import.Form in 'source\Import.Form.pas' {fImport};
+  Import.Form in 'source\Import.Form.pas' {fImport},
+  ScoreFilter.Form in 'source\ScoreFilter.Form.pas' {fScoreFilter};
 
 {$R *.res}
 var
@@ -90,10 +92,11 @@ visible.
     Application.CreateForm(TfMain, fMain);
   Application.CreateForm(TDataModule1, DataModule1);
   Application.CreateForm(TfTextAnnotation, fTextAnnotation);
-  Application.CreateForm(TfScoreFilter, fScoreFilter);
+  Application.CreateForm(TfAudioFilter, fAudioFilter);
   Application.CreateForm(TfManageScores, fManageScores);
   Application.CreateForm(TfManageAudio, fManageAudio);
   Application.CreateForm(TfManageSets, fManageSets);
+  Application.CreateForm(TfScoreFilter, fScoreFilter);
   Application.Run;
   end // if
   else

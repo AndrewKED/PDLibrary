@@ -8,7 +8,7 @@ uses
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
   FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, System.Rtti, FMX.Grid.Style,
   FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox,
-  Pdl.Select;
+  AudioFilter.Form, Pdl.Select;
 
 type
   TfManageAudio = class(TForm)
@@ -31,7 +31,6 @@ type
     bAdd: TButton;
     bEdit: TButton;
     bDelete: TButton;
-    bSearch: TButton;
     pEdit: TPanel;
     bAccept: TButton;
     bCancel: TButton;
@@ -54,6 +53,11 @@ type
     ccOtherInstruments: TStringColumn;
     sbFilter: TSpeedButton;
     bExport: TButton;
+    pQuickSearch: TPanel;
+    Layout1: TLayout;
+    Label8: TLabel;
+    eQuickSearch: TEdit;
+    bFindAgain: TButton;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
@@ -69,10 +73,11 @@ type
     procedure sgFilesCellDblClick(const Column: TColumn; const Row: Integer);
     procedure bListenClick(Sender: TObject);
     procedure bDeleteClick(Sender: TObject);
-    procedure bSearchClick(Sender: TObject);
     procedure bExportClick(Sender: TObject);
+    procedure eQuickSearchChange(Sender: TObject);
+    procedure sbFilterClick(Sender: TObject);
+    procedure bFindAgainClick(Sender: TObject);
   private
-    { Private declarations }
     type
       TRecordDetail = record
         Id : Int64;
@@ -94,6 +99,11 @@ type
       sortFwd : Boolean;
       savedId : Int64;
       FselectedFilePath : String;
+      FFilterEnabled: Boolean;
+      FFilterPreviewing: Boolean;
+      FFilterCriteria: TAudioFilterCriteria;
+      FPreviewCriteria: TAudioFilterCriteria;
+      FTotalCount: Integer;
       FExportIds: TExportIdList;
     procedure SetEditing(const editing : Boolean);
     procedure SetExporting(const exporting : Boolean);
@@ -101,8 +111,15 @@ type
     procedure TickShownExportRows;
     procedure AcceptExport;
     function CurrentExportTitle: string;
+    procedure UpdateFilterButton;
     procedure UpdateListStatus;
-    procedure RepairFilePaths;
+    function EmptyFilterCriteria: TAudioFilterCriteria;
+    function EffectiveFilterCriteria(out AActive: Boolean): TAudioFilterCriteria;
+    procedure LoadFilterSettings;
+    procedure SaveFilterSettings;
+    procedure FilterPreview(Sender: TObject; const ACriteria: TAudioFilterCriteria);
+    procedure FilterAccepted(Sender: TObject; const ACriteria: TAudioFilterCriteria);
+    procedure FilterCancelled(Sender: TObject);
     procedure LoadRecords(const selectId : Int64);
     procedure ShowSelectedRecord;
     function FileAlreadyListed(const fileHash : String;
@@ -110,6 +127,11 @@ type
                                out existingTitle : String) : Boolean;
     procedure LayoutFileColumns;
     function VerticalScrollBarWidth : Single;
+    procedure ApplyQuickSearch(const AKeepCurrentMatch: Boolean);
+    procedure UpdateFindAgainButton;
+    procedure FindAgain;
+    procedure FindAgainKeyDown(Sender: TObject; var Key: Word;
+      var KeyChar: WideChar; Shift: TShiftState);
     procedure SetupEscapeToCancel;
     procedure EscapeCancelExecute(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word;
@@ -132,9 +154,9 @@ uses
   WinApi.Windows,
 {$ENDIF}
   FireDAC.Stan.Param,
-  Constants, Configuration, Data, PlayAudio.Form, NameSearch.Form,
-  Pdl.Package,
-  Hash_Ops, FMX.Grid_Ops, Str_Ops;
+  Constants, Configuration, Data, Catalogue.Files, PlayAudio.Form,
+  NameSearch.Form, Pdl.Package,
+  Hash_Ops, FMX.Grid_Ops, Str_Ops, Character_Ops;
 
 {$R *.fmx}
 
@@ -256,6 +278,17 @@ begin
   sgFiles.Enabled := not editing;
   pOptions.Visible := not editing;
   pEdit.Visible := editing;
+  pQuickSearch.Visible := not editing;
+  eQuickSearch.Enabled := not editing;
+  UpdateFindAgainButton;
+  if editing then
+  begin
+    pBottom.Height := 100;
+  end // if
+  else
+  begin
+    pBottom.Height := 140;
+  end; // else
 end;
 
 //***************************************************************************
@@ -285,9 +318,8 @@ begin
   bDelete.Visible := not exporting;
   bListen.Visible := not exporting;
   bExport.Visible := not exporting;
-  bSearch.Visible := True;
   sbFilter.Visible := True;
-  ArrangeLeftControls([bListen, bAdd, bEdit, bDelete, bSearch, sbFilter,
+  ArrangeLeftControls([bListen, bAdd, bEdit, bDelete, sbFilter,
     bExport]);
 
   pOptions.Visible := True;
@@ -478,7 +510,16 @@ begin
     Exit;
   end; // if
 
-  lblListStatus.Text := Format('%d audio file(s)', [sgFiles.RowCount]);
+  if FFilterEnabled or FFilterPreviewing then
+  begin
+    lblListStatus.Text := Format('Showing %d of %d',
+      [sgFiles.RowCount, FTotalCount]);
+  end // if
+  else
+  begin
+    lblListStatus.Text := Format('%d audio file(s)', [FTotalCount]);
+  end; // else
+
   if exportingRecord and (FExportIds <> nil) then
   begin
     lblListStatus.Text := ExportStatusText(lblListStatus.Text,
@@ -488,105 +529,150 @@ end; // UpdateListStatus
 
 //***************************************************************************
 //
-// OPERATION : If a stored Audio file is no longer at its path, find a file in
-//             the Audio folder with the same SHA-256 and store that path.
+// OPERATION : Return filter criteria that match the whole audio list.
 //
-// I/P : None
+// I/P       : None
 //
-// O/P : None
+// O/P       : TAudioFilterCriteria - Empty text, names checked, no
+//             instruments ticked.
 //
 //***************************************************************************
-procedure TfManageAudio.RepairfilePaths;
-type
-  TRecordFile = record
-    Id : Int64;
-    Path : String;
-    FileHash : String;
-  end;
-
-var
-  pdfDir : String;
-  fullBase : String;
-  rows : TArray<TRecordFile>;
-  pdfFiles : TArray<String>;
-  row : Integer;
-  fileIndex : Integer;
-  missing : Boolean;
-  fullFile : String;
-  relativePath : String;
-
+function TfManageAudio.EmptyFilterCriteria: TAudioFilterCriteria;
 begin
-  pdfDir := progConfig.ReadString('Files', 'Audio Dir', TPath.GetDocumentsPath);
-  if not TDirectory.Exists(pdfDir) then
-    Exit;
+  Result.Text := '';
+  Result.FilterNames := True;
+  Result.FilterPerformer := False;
+  Result.FilterNotes := False;
+  Result.Chanter := False;
+  Result.Bagpipes := False;
+  Result.Drums := False;
+  Result.Harmonies := False;
+  Result.OtherInstruments := False;
+end; // EmptyFilterCriteria
 
-  DataModule1.query.Close;
-  DataModule1.query.SQL.Text := 'SELECT id, path, fileHash FROM audio';
-  DataModule1.query.Open;
-  try
-    row := 0;
-    while not DataModule1.query.Eof do
-    begin
-      SetLength(rows, row + 1);
-      rows[row].Id := DataModule1.query.FieldByName('id').AsLargeInt;
-      rows[row].Path := DataModule1.query.FieldByName('path').AsString;
-      rows[row].FileHash := DataModule1.query.FieldByName('fileHash').AsString;
-      Inc(row);
-      DataModule1.query.Next;
-    end; // while
-  finally
-    DataModule1.query.Close;
-  end; // try
-
-  missing := False;
-  for row := 0 to High(rows) do
+//***************************************************************************
+//
+// OPERATION : Choose the criteria currently applied to the audio list.
+//
+//             Live preview wins over a committed filter. An invalid set
+//             of criteria is treated as not filtering.
+//
+// I/P       : AActive : Boolean - Set True when the returned criteria
+//             restrict the list.
+//
+// O/P       : TAudioFilterCriteria - Criteria to apply, or the empty set.
+//
+//***************************************************************************
+function TfManageAudio.EffectiveFilterCriteria(out AActive: Boolean): TAudioFilterCriteria;
+begin
+  if FFilterPreviewing then
   begin
-    if TPath.IsRelativePath(rows[row].Path) then
-      fullFile := TPath.Combine(pdfDir, rows[row].Path)
-    else
-      fullFile := rows[row].Path;
-    if not TFile.Exists(fullFile) then
-      missing := True;
-  end; // for
-  if not missing then
-    Exit;
-
-  try
-    pdfFiles := TDirectory.GetFiles(pdfDir, '*.mp3',
-      TSearchOption.soAllDirectories);
-  except
-    Exit;
-  end; // try
-
-  fullBase := IncludeTrailingPathDelimiter(TPath.GetFullPath(
-    ExcludeTrailingPathDelimiter(pdfDir)));
-  for row := 0 to High(rows) do
+    Result := FPreviewCriteria;
+  end // if
+  else if FFilterEnabled then
   begin
-    if TPath.IsRelativePath(rows[row].Path) then
-      fullFile := TPath.Combine(pdfDir, rows[row].Path)
-    else
-      fullFile := rows[row].Path;
-    if TFile.Exists(fullFile) then
-      Continue;
+    Result := FFilterCriteria;
+  end // else if
+  else
+  begin
+    Result := EmptyFilterCriteria;
+    AActive := False;
+    Exit;
+  end; // else
 
-    for fileIndex := 0 to High(pdfFiles) do
-    begin
-      if not SameText(HashFile(pdfFiles[fileIndex]), rows[row].FileHash) then
-        Continue;
-      relativePath := TPath.GetFullPath(pdfFiles[fileIndex]);
-      if not relativePath.StartsWith(fullBase, True) then
-        Continue;
-      relativePath := relativePath.Substring(fullBase.Length);
-      DataModule1.query.Close;
-      DataModule1.query.SQL.Text :=
-        'UPDATE audio SET path = :path WHERE id = :id';
-      DataModule1.query.ParamByName('path').AsString := relativePath;
-      DataModule1.query.ParamByName('id').AsLargeInt := rows[row].Id;
-      DataModule1.query.ExecSQL;
-      Break;
-    end; // for
-  end; // for
-end; // RepairFilePaths
+  if fAudioFilter <> nil then
+  begin
+    AActive := fAudioFilter.CriteriaAreValid(Result);
+  end // if
+  else
+  begin
+    AActive := False;
+  end; // else
+end; // EffectiveFilterCriteria
+
+//***************************************************************************
+//
+// OPERATION : Update the filter button icon, pressed state, and hint.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.UpdateFilterButton;
+begin
+  if FFilterEnabled then
+  begin
+    sbFilter.Text := CHAR_FA_FILTERED;
+    sbFilter.IsPressed := True;
+    sbFilter.Hint := 'Clear audio list filter';
+  end // if
+  else
+  begin
+    sbFilter.Text := CHAR_FA_UNFILTERED;
+    sbFilter.IsPressed := False;
+    sbFilter.Hint := 'Filter audio list';
+  end; // else
+end; // UpdateFilterButton
+
+//***************************************************************************
+//
+// OPERATION : Restore the last accepted audio filter from the config file.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.LoadFilterSettings;
+begin
+  FFilterCriteria := EmptyFilterCriteria;
+  FFilterCriteria.Text := progConfig.ReadString('ManageAudio\Filter', 'Text', '');
+  FFilterCriteria.FilterNames :=
+    progConfig.ReadBool('ManageAudio\Filter', 'Names', True);
+  FFilterCriteria.FilterPerformer :=
+    progConfig.ReadBool('ManageAudio\Filter', 'Performer', False);
+  FFilterCriteria.FilterNotes :=
+    progConfig.ReadBool('ManageAudio\Filter', 'Notes', False);
+  FFilterCriteria.Chanter :=
+    progConfig.ReadBool('ManageAudio\Filter', 'Chanter', False);
+  FFilterCriteria.Bagpipes :=
+    progConfig.ReadBool('ManageAudio\Filter', 'Bagpipes', False);
+  FFilterCriteria.Drums :=
+    progConfig.ReadBool('ManageAudio\Filter', 'Drums', False);
+  FFilterCriteria.Harmonies :=
+    progConfig.ReadBool('ManageAudio\Filter', 'Harmonies', False);
+  FFilterCriteria.OtherInstruments :=
+    progConfig.ReadBool('ManageAudio\Filter', 'OtherInstruments', False);
+  FFilterEnabled := progConfig.ReadBool('ManageAudio\Filter', 'Enabled', False) and
+    (fAudioFilter <> nil) and fAudioFilter.CriteriaAreValid(FFilterCriteria);
+end; // LoadFilterSettings
+
+//***************************************************************************
+//
+// OPERATION : Store the accepted audio filter in the config file.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.SaveFilterSettings;
+begin
+  progConfig.WriteBool('ManageAudio\Filter', 'Enabled', FFilterEnabled);
+  progConfig.WriteString('ManageAudio\Filter', 'Text', FFilterCriteria.Text);
+  progConfig.WriteBool('ManageAudio\Filter', 'Names', FFilterCriteria.FilterNames);
+  progConfig.WriteBool('ManageAudio\Filter', 'Performer',
+    FFilterCriteria.FilterPerformer);
+  progConfig.WriteBool('ManageAudio\Filter', 'Notes', FFilterCriteria.FilterNotes);
+  progConfig.WriteBool('ManageAudio\Filter', 'Chanter', FFilterCriteria.Chanter);
+  progConfig.WriteBool('ManageAudio\Filter', 'Bagpipes', FFilterCriteria.Bagpipes);
+  progConfig.WriteBool('ManageAudio\Filter', 'Drums', FFilterCriteria.Drums);
+  progConfig.WriteBool('ManageAudio\Filter', 'Harmonies',
+    FFilterCriteria.Harmonies);
+  progConfig.WriteBool('ManageAudio\Filter', 'OtherInstruments',
+    FFilterCriteria.OtherInstruments);
+end; // SaveFilterSettings
 
 //***************************************************************************
 //
@@ -603,11 +689,14 @@ procedure TfManageAudio.LoadRecords(const selectId : Int64);
 var
   row : Integer;
   selectRow : Integer;
+  sql: string;
+  whereSql: string;
+  textSql: string;
+  criteria: TAudioFilterCriteria;
+  filterActive: Boolean;
+  pattern: string;
 
 begin
-{TODO -oAndrew Spencer -cGeneric : Repairing should be a maintenance function, under Settings, - not every time}
-  RepairFilePaths;
-
   if (sortFwd) then
   begin
     scTitle.Header := 'Name (ascending alphabetically)';
@@ -617,24 +706,114 @@ begin
     scTitle.Header := 'Name (descending alphabetically)';
   end; // else
 
+  DataModule1.query.Close;
+  DataModule1.query.SQL.Text := 'SELECT COUNT(*) AS totalCount FROM audio';
+  DataModule1.query.Open;
+  FTotalCount := DataModule1.query.FieldByName('totalCount').AsInteger;
+  DataModule1.query.Close;
+
+  criteria := EffectiveFilterCriteria(filterActive);
+  whereSql := '';
+  if filterActive then
+  begin
+    if (Trim(criteria.Text) <> '') and
+       (criteria.FilterNames or criteria.FilterPerformer or criteria.FilterNotes) then
+    begin
+      textSql := '';
+      if criteria.FilterNames then
+      begin
+        textSql := textSql +
+          '(title LIKE :textPattern OR alternateTitle LIKE :textPattern)';
+      end; // if
+      if criteria.FilterPerformer then
+      begin
+        if textSql <> '' then
+        begin
+          textSql := textSql + ' OR ';
+        end; // if
+        textSql := textSql + '(performer LIKE :textPattern)';
+      end; // if
+      if criteria.FilterNotes then
+      begin
+        if textSql <> '' then
+        begin
+          textSql := textSql + ' OR ';
+        end; // if
+        textSql := textSql + '(notes LIKE :textPattern)';
+      end; // if
+      whereSql := '(' + textSql + ')';
+    end; // if
+    if criteria.Chanter then
+    begin
+      if whereSql <> '' then
+      begin
+        whereSql := whereSql + ' AND ';
+      end; // if
+      whereSql := whereSql + '(chanter <> 0)';
+    end; // if
+    if criteria.Bagpipes then
+    begin
+      if whereSql <> '' then
+      begin
+        whereSql := whereSql + ' AND ';
+      end; // if
+      whereSql := whereSql + '(bagpipes <> 0)';
+    end; // if
+    if criteria.Drums then
+    begin
+      if whereSql <> '' then
+      begin
+        whereSql := whereSql + ' AND ';
+      end; // if
+      whereSql := whereSql + '(drums <> 0)';
+    end; // if
+    if criteria.Harmonies then
+    begin
+      if whereSql <> '' then
+      begin
+        whereSql := whereSql + ' AND ';
+      end; // if
+      whereSql := whereSql + '(harmonies <> 0)';
+    end; // if
+    if criteria.OtherInstruments then
+    begin
+      if whereSql <> '' then
+      begin
+        whereSql := whereSql + ' AND ';
+      end; // if
+      whereSql := whereSql + '(otherInstruments <> 0)';
+    end; // if
+  end; // if
+
+  sql :=
+    'SELECT id, title, path, alternateTitle, notes, ' +
+    'performer, ' +
+    'chanter, bagpipes, drums, harmonies, otherInstruments, ' +
+    'CASE WHEN EXISTS (' +
+    '  SELECT 1 FROM linking WHERE linking.idAudio = audio.id' +
+    ') THEN ''Yes'' ELSE ''No'' END AS scoreAvailable ' +
+    'FROM audio';
+  if whereSql <> '' then
+  begin
+    sql := sql + ' WHERE ' + whereSql;
+  end; // if
+  sql := sql + ' ' + IfThenS(sortFwd,
+    'ORDER BY title COLLATE NOCASE',
+    'ORDER BY title COLLATE NOCASE DESC');
+
   selectRow := 0;
   sgFiles.BeginUpdate;
   try
     sgFiles.RowCount := 0;
     SetLength(recordDetails, 0);
     DataModule1.query.Close;
-    DataModule1.query.SQL.Text :=
-      'SELECT id, title, path, alternateTitle, notes, ' +
-      'performer, ' +
-      'chanter, bagpipes, drums, harmonies, otherInstruments, ' +
-      'CASE WHEN EXISTS (' +
-      '  SELECT 1 FROM linking WHERE linking.idAudio = audio.id' +
-      ') THEN ''Yes'' ELSE ''No'' END AS scoreAvailable ' +
-      'FROM audio ' +
-      IfThenS(sortFwd,
-        'ORDER BY title COLLATE NOCASE',
-        'ORDER BY title COLLATE NOCASE DESC'
-      );
+    DataModule1.query.SQL.Text := sql;
+    if filterActive and (Trim(criteria.Text) <> '') and
+       (criteria.FilterNames or criteria.FilterPerformer or criteria.FilterNotes) then
+    begin
+      pattern := '%' + criteria.Text + '%';
+      DataModule1.query.ParamByName('textPattern').AsString := pattern;
+    end; // if
     DataModule1.query.Open;
 
     row := 0;
@@ -680,7 +859,9 @@ begin
         DataModule1.query.FieldByName('otherInstruments').AsBoolean;
 
       if recordDetails[row].Id = selectId then
+      begin
         selectRow := row;
+      end; // if
       Inc(row);
       DataModule1.query.Next;
     end; // while
@@ -696,7 +877,9 @@ begin
     savedId := recordDetails[selectRow].Id;
   end // if
   else
+  begin
     sgFiles.Selected := -1;
+  end; // else
 
   ShowSelectedRecord;
   if exportingRecord then
@@ -705,7 +888,104 @@ begin
   end; // if
   UpdateListStatus;
   LayoutFileColumns;
+  ApplyQuickSearch(True);
+  UpdateFindAgainButton;
 end; // LoadRecords
+
+//***************************************************************************
+//
+// OPERATION : Toggle audio list filtering, or open the filter editor.
+//
+//             A second click while a filter is active clears it. Otherwise
+//             the editor opens with the last accepted criteria.
+//
+// I/P       : Sender : TObject - The filter speed button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.sbFilterClick(Sender: TObject);
+begin
+  if editingRecord then
+  begin
+    Exit;
+  end; // if
+  if FFilterEnabled and not FFilterPreviewing then
+  begin
+    FFilterEnabled := False;
+    FFilterPreviewing := False;
+    SaveFilterSettings;
+    UpdateFilterButton;
+    LoadRecords(savedId);
+    Exit;
+  end; // if
+
+  if fAudioFilter = nil then
+  begin
+    Exit;
+  end; // if
+
+  FFilterPreviewing := True;
+  FPreviewCriteria := FFilterCriteria;
+  fAudioFilter.ShowFilter(FFilterCriteria);
+end; // sbFilterClick
+
+//***************************************************************************
+//
+// OPERATION : Live-update the audio grid while filter criteria are edited.
+//
+// I/P       : Sender : TObject - The filter form.
+//
+//             ACriteria : TAudioFilterCriteria - Current editor values.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.FilterPreview(Sender: TObject;
+  const ACriteria: TAudioFilterCriteria);
+begin
+  FFilterPreviewing := True;
+  FPreviewCriteria := ACriteria;
+  LoadRecords(savedId);
+end; // FilterPreview
+
+//***************************************************************************
+//
+// OPERATION : Commit filter criteria from the editor and keep filtering on.
+//
+// I/P       : Sender : TObject - The filter form.
+//
+//             ACriteria : TAudioFilterCriteria - Accepted values.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.FilterAccepted(Sender: TObject;
+  const ACriteria: TAudioFilterCriteria);
+begin
+  FFilterCriteria := ACriteria;
+  FFilterEnabled := True;
+  FFilterPreviewing := False;
+  SaveFilterSettings;
+  UpdateFilterButton;
+  LoadRecords(savedId);
+end; // FilterAccepted
+
+//***************************************************************************
+//
+// OPERATION : Discard in-progress filter edits and restore the prior list.
+//
+// I/P       : Sender : TObject - The filter form.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.FilterCancelled(Sender: TObject);
+begin
+  FFilterPreviewing := False;
+  UpdateFilterButton;
+  LoadRecords(savedId);
+end; // FilterCancelled
 
 //***************************************************************************
 //
@@ -893,54 +1173,149 @@ end; // bOpenFileClick
 
 //***************************************************************************
 //
-// OPERATION : Open the centred name search panel and move the audio grid
-//             selection as the user types (case insensitive).
+// OPERATION : Move the audio grid to the first Name that contains the
+//             quick-search text. An empty search leaves the selection
+//             where it is. When AKeepCurrentMatch is True, a selected
+//             row that already matches is left selected.
 //
-// I/P       : Sender : TObject - The Search button.
+// I/P       : AKeepCurrentMatch : Boolean - True after a grid reload, so a
+//             row that still matches is not replaced by an earlier match.
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManageAudio.bSearchClick(Sender: TObject);
+procedure TfManageAudio.ApplyQuickSearch(const AKeepCurrentMatch: Boolean);
 var
-  startRow: Integer;
-  dlg: TfNameSearch;
+  needle: string;
+  row: Integer;
+
+begin
+  needle := Trim(eQuickSearch.Text);
+  if (needle = '') or (sgFiles.RowCount <= 0) then
+  begin
+    Exit;
+  end; // if
+
+  if AKeepCurrentMatch and (sgFiles.Selected >= 0) and
+     (sgFiles.Selected < sgFiles.RowCount) and
+     AnsiContainsText(sgFiles.Cells[1, sgFiles.Selected], needle) then
+  begin
+    Exit;
+  end; // if
+
+  row := NameSearchFindRow(sgFiles, needle, sgFiles.Selected, 1);
+  if row >= 0 then
+  begin
+    sgFiles.Selected := row;
+    sgFiles.ScrollToSelectedCell;
+  end; // if
+end; // ApplyQuickSearch
+
+//***************************************************************************
+//
+// OPERATION : Search the audio grid as the quick-search text changes.
+//
+//             FMX raises OnTyping while the user types, and OnChange when
+//             the edit is finished or focus leaves. Both call this handler.
+//
+// I/P       : Sender : TObject - The quick-search edit.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.eQuickSearchChange(Sender: TObject);
+begin
+  if editingRecord then
+  begin
+    Exit;
+  end; // if
+  ApplyQuickSearch(False);
+  UpdateFindAgainButton;
+end; // eQuickSearchChange
+
+//***************************************************************************
+//
+// OPERATION : Enable Find again only when the audio list can be searched.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.UpdateFindAgainButton;
+begin
+  bFindAgain.Enabled := (not editingRecord) and
+    (Trim(eQuickSearch.Text) <> '') and (sgFiles.RowCount > 0);
+end; // UpdateFindAgainButton
+
+//***************************************************************************
+//
+// OPERATION : Move the audio grid to the next Name that contains the
+//             quick-search text, wrapping to the top after the last match.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.FindAgain;
+var
+  row: Integer;
 
 begin
   if editingRecord then
   begin
     Exit;
   end; // if
-  if sgFiles.RowCount <= 0 then
-  begin
-    Exit;
-  end; // if
 
-  startRow := sgFiles.Selected;
-  dlg := TfNameSearch.Create(Self);
-  try
-    if not dlg.Execute(
-      procedure(const AText: string)
-      var
-        row: Integer;
-      begin
-        row := NameSearchFindRow(sgFiles, AText, startRow, 1);
-        if row >= 0 then
-        begin
-          sgFiles.Selected := row;
-        end; // if
-      end) then
-    begin
-      if (startRow >= 0) and (startRow < sgFiles.RowCount) then
-      begin
-        sgFiles.Selected := startRow;
-      end; // if
-    end; // if
-  finally
-    FreeAndNil(dlg);
-  end; // try
-  ShowSelectedRecord;
-end; // bSearchClick
+  row := NameSearchFindNextRow(sgFiles, eQuickSearch.Text, sgFiles.Selected, 1);
+  if row >= 0 then
+  begin
+    sgFiles.Selected := row;
+    sgFiles.ScrollToSelectedCell;
+  end; // if
+end; // FindAgain
+
+//***************************************************************************
+//
+// OPERATION : Find the next matching audio name.
+//
+// I/P       : Sender : TObject - The Find again button, or nil from F3.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.bFindAgainClick(Sender: TObject);
+begin
+  FindAgain;
+  if (not editingRecord) and eQuickSearch.CanFocus then
+  begin
+    eQuickSearch.SetFocus;
+  end; // if
+end; // bFindAgainClick
+
+//***************************************************************************
+//
+// OPERATION : Run Find again when F3 is pressed with no modifier keys.
+//
+// I/P       : Sender : TObject - The control that received the key.
+//
+//             Key / KeyChar / Shift - Keystroke details.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.FindAgainKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+begin
+  if (Key = vkF3) and
+     ((Shift * [ssShift, ssAlt, ssCtrl, ssCommand]) = []) then
+  begin
+    bFindAgainClick(nil);
+    Key := 0;
+    KeyChar := #0;
+  end; // if
+end; // FindAgainKeyDown
 
 //***************************************************************************
 //
@@ -1205,7 +1580,10 @@ procedure TfManageAudio.FormActivate(Sender: TObject);
 begin
   LayoutFileColumns;
 
-  sgFiles.SetFocus;
+  if (not editingRecord) and eQuickSearch.CanFocus then
+  begin
+    eQuickSearch.SetFocus;
+  end; // if
 end;
 
 //***************************************************************************
@@ -1256,6 +1634,8 @@ begin
   act.OnExecute := EscapeCancelExecute;
 
   OnKeyDown := FormKeyDown;
+  eQuickSearch.OnKeyDown := FindAgainKeyDown;
+  sgFiles.OnKeyDown := FindAgainKeyDown;
 end; // SetupEscapeToCancel
 
 //***************************************************************************
@@ -1298,6 +1678,12 @@ var
   focusedObj: TObject;
 
 begin
+  FindAgainKeyDown(Sender, Key, KeyChar, Shift);
+  if Key = 0 then
+  begin
+    Exit;
+  end; // if
+
   if exportingRecord and (Key = vkA) and (ssCtrl in Shift) and
      (not (ssAlt in Shift)) then
   begin
@@ -1326,6 +1712,21 @@ begin
   FExportIds := TExportIdList.Create;
   ccSelect.Visible := False;
   SetEditing(FALSE);
+  FFilterEnabled := False;
+  FFilterPreviewing := False;
+  FFilterCriteria := EmptyFilterCriteria;
+  FPreviewCriteria := EmptyFilterCriteria;
+  FTotalCount := 0;
+
+  if fAudioFilter <> nil then
+  begin
+    fAudioFilter.OnPreview := FilterPreview;
+    fAudioFilter.OnAccepted := FilterAccepted;
+    fAudioFilter.OnCancelled := FilterCancelled;
+  end; // if
+
+  LoadFilterSettings;
+  UpdateFilterButton;
 
   sortFwd := progConfig.ReadBool('ManageAudio', 'SortAscending', True);
   LoadRecords(-1);
@@ -1343,6 +1744,16 @@ end; // FormCreate
 procedure TfManageAudio.FormDestroy(Sender: TObject);
 begin
   FreeAndNil(FExportIds);
+  if (fAudioFilter <> nil) and fAudioFilter.Visible then
+  begin
+    fAudioFilter.Hide;
+  end; // if
+  if fAudioFilter <> nil then
+  begin
+    fAudioFilter.OnPreview := nil;
+    fAudioFilter.OnAccepted := nil;
+    fAudioFilter.OnCancelled := nil;
+  end; // if
 end; // FormDestroy
 
 //***************************************************************************
@@ -1383,8 +1794,6 @@ end;
 procedure TfManageAudio.sgFilesCellDblClick(const Column: TColumn;
   const Row: Integer);
 var
-  rootDir : String;
-  storedPath : String;
   fPlayAudio : TfPlayAudio;
 
 begin
@@ -1398,26 +1807,9 @@ begin
     Exit;
   end; // if
 
-  storedPath := Trim(recordDetails[Row].Path);
-  if storedPath = '' then
+  if not EnsureAudioFile(recordDetails[Row].Id, FselectedFilePath) then
   begin
-    FMX.Dialogs.ShowMessage('This audio has no file path.');
-    Exit;
-  end; // if
-
-  rootDir := progConfig.ReadString('Files', 'Audio Dir', TPath.GetDocumentsPath);
-  if TPath.IsRelativePath(storedPath) then
-  begin
-    FselectedFilePath := TPath.Combine(rootDir, storedPath);
-  end // if
-  else
-  begin
-    FselectedFilePath := storedPath;
-  end; // else
-
-  if not TFile.Exists(selectedFilePath) then
-  begin
-    FMX.Dialogs.ShowMessage('File not found: ' + selectedFilePath);
+    FMX.Dialogs.ShowMessage('The audio file could not be found.');
     FselectedFilePath := '';
     Exit;
   end; // if

@@ -14,7 +14,7 @@ uses
   System.Variants,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs,
   FMX.StdCtrls, FMX.Controls.Presentation, FMX.Edit, FMX.Layouts, FMX.Objects,
-  FMX.Grid;
+  FMX.Grid, System.Math.Vectors, FMX.Controls3D, FMX.Layers3D;
 
 type
   TNameSearchMatchProc = reference to procedure(const AText: string);
@@ -26,6 +26,7 @@ type
     pButtons: TLayout;
     bAccept: TButton;
     bCancel: TButton;
+    Layout3D1: TLayout3D;
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure eSearchTyping(Sender: TObject);
@@ -43,6 +44,8 @@ type
 
 function NameSearchFindRow(AGrid: TStringGrid; const AText: string;
   AFallbackRow: Integer; ANameCol: Integer = 0): Integer;
+function NameSearchFindNextRow(AGrid: TStringGrid; const AText: string;
+  AFromRow: Integer; ANameCol: Integer = 0): Integer;
 
 var
   fNameSearch: TfNameSearch;
@@ -103,6 +106,63 @@ begin
     end; // if
   end; // for
 end; // NameSearchFindRow
+
+//***************************************************************************
+//
+// OPERATION : Find the next grid row whose name column contains AText
+//             (case insensitive), starting after AFromRow and wrapping to
+//             the top. A single remaining match is returned again. Empty
+//             text or no match returns -1.
+//
+// I/P       : AGrid : TStringGrid - List to search.
+//
+//             AText : string - Typed search fragment.
+//
+//             AFromRow : Integer - Current row. Search starts on the
+//             following row. A value below 0 starts at the first row.
+//
+//             ANameCol : Integer - Column holding the display name (default 0).
+//
+// O/P       : Integer - Matching row, or -1.
+//
+//***************************************************************************
+function NameSearchFindNextRow(AGrid: TStringGrid; const AText: string;
+  AFromRow: Integer; ANameCol: Integer): Integer;
+var
+  n: Integer;
+  i: Integer;
+  startRow: Integer;
+  needle: string;
+
+begin
+  Result := -1;
+  if (AGrid = nil) or (AGrid.RowCount <= 0) then
+  begin
+    Exit;
+  end; // if
+
+  needle := Trim(AText);
+  if needle = '' then
+  begin
+    Exit;
+  end; // if
+
+  startRow := AFromRow + 1;
+  if (startRow < 0) or (startRow >= AGrid.RowCount) then
+  begin
+    startRow := 0;
+  end; // if
+
+  for n := 0 to AGrid.RowCount - 1 do
+  begin
+    i := (startRow + n) mod AGrid.RowCount;
+    if AnsiContainsText(AGrid.Cells[ANameCol, i], needle) then
+    begin
+      Result := i;
+      Exit;
+    end; // if
+  end; // for
+end; // NameSearchFindNextRow
 
 //***************************************************************************
 //

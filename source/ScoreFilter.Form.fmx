@@ -107,7 +107,7 @@ object fScoreFilter: TfScoreFilter
       Position.X = 315.000000000000000000
       Position.Y = 60.000000000000000000
       TabOrder = 29
-      Text = 'Text in composer name'
+      Text = 'Text in composer'
     end
     object cbFilterNotes: TCheckBox
       Position.X = 466.000000000000000000

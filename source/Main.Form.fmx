@@ -5,7 +5,7 @@ object fMain: TfMain
   BorderStyle = None
   Caption = 'Pipes && Drums Library'
   ClientHeight = 633
-  ClientWidth = 800
+  ClientWidth = 1100
   Position = ScreenCenter
   WindowState = wsMaximized
   FormFactor.Width = 320
@@ -19,7 +19,7 @@ object fMain: TfMain
   object StatusBar: TStatusBar
     Position.Y = 611.000000000000000000
     ShowSizeGrip = False
-    Size.Width = 800.000000000000000000
+    Size.Width = 1100.000000000000000000
     Size.Height = 22.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 0
@@ -30,13 +30,15 @@ object fMain: TfMain
       Margins.Top = 2.000000000000000000
       Margins.Right = 28.000000000000000000
       Margins.Bottom = 2.000000000000000000
+      Position.X = 10.000000000000000000
+      Position.Y = 2.000000000000000000
       Size.Width = 240.000000000000000000
       Size.Height = 18.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 11.000000000000000000
       TextSettings.WordWrap = False
-      Visible = False
-      TabOrder = 0
+      Text = 'Set :'
+      TabOrder = 1
     end
     object StatusFile: TLabel
       Align = Left
@@ -45,15 +47,15 @@ object fMain: TfMain
       Margins.Top = 2.000000000000000000
       Margins.Right = 28.000000000000000000
       Margins.Bottom = 2.000000000000000000
-      Position.X = 10.000000000000000000
+      Position.X = 664.000000000000000000
       Position.Y = 2.000000000000000000
       Size.Width = 140.000000000000000000
       Size.Height = 18.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 11.000000000000000000
       TextSettings.WordWrap = False
-      Text = 'No document loaded'
-      TabOrder = 1
+      Text = 'File : No document loaded'
+      TabOrder = 2
     end
     object StatusPage: TLabel
       Align = Left
@@ -61,13 +63,15 @@ object fMain: TfMain
       Margins.Top = 2.000000000000000000
       Margins.Right = 28.000000000000000000
       Margins.Bottom = 2.000000000000000000
+      Position.X = 556.000000000000000000
+      Position.Y = 2.000000000000000000
       Size.Width = 70.000000000000000000
       Size.Height = 18.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 11.000000000000000000
       TextSettings.WordWrap = False
-      Visible = False
-      TabOrder = 2
+      Text = 'Page : '
+      TabOrder = 3
     end
     object StatusFootswitch: TLabel
       Align = Right
@@ -75,7 +79,7 @@ object fMain: TfMain
       Margins.Top = 2.000000000000000000
       Margins.Right = 16.000000000000000000
       Margins.Bottom = 2.000000000000000000
-      Position.X = 624.000000000000000000
+      Position.X = 924.000000000000000000
       Position.Y = 2.000000000000000000
       Size.Width = 160.000000000000000000
       Size.Height = 18.000000000000000000
@@ -83,7 +87,24 @@ object fMain: TfMain
       TextSettings.Font.Size = 11.000000000000000000
       TextSettings.WordWrap = False
       Text = 'Footswitch: searching...'
-      TabOrder = 3
+      TabOrder = 4
+    end
+    object StatusPiece: TLabel
+      Align = Left
+      StyledSettings = [Family, Style, FontColor]
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 2.000000000000000000
+      Margins.Right = 28.000000000000000000
+      Margins.Bottom = 2.000000000000000000
+      Position.X = 288.000000000000000000
+      Position.Y = 2.000000000000000000
+      Size.Width = 240.000000000000000000
+      Size.Height = 18.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.WordWrap = False
+      Text = 'Piece :'
+      TabOrder = 0
     end
   end
   object bOpenLeftMenu: TButton
@@ -112,7 +133,7 @@ object fMain: TfMain
     Top = 280
   end
   object tbAnnotations: TToolBar
-    Size.Width = 800.000000000000000000
+    Size.Width = 1100.000000000000000000
     Size.Height = 36.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 9
@@ -125,7 +146,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 10.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 760.000000000000000000
+      Position.X = 1060.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -331,7 +352,7 @@ object fMain: TfMain
     Anchors = [akTop, akRight]
     StyledSettings = [Style, FontColor]
     Hint = 'Score menu'
-    Position.X = 755.000000000000000000
+    Position.X = 1055.000000000000000000
     Position.Y = 5.000000000000000000
     Size.Width = 40.000000000000000000
     Size.Height = 40.000000000000000000
@@ -346,7 +367,7 @@ object fMain: TfMain
   object pLeftMenu: TPanel
     Position.X = 90.000000000000000000
     Position.Y = 125.000000000000000000
-    Size.Width = 176.000000000000000000
+    Size.Width = 196.000000000000000000
     Size.Height = 486.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 15
@@ -457,7 +478,7 @@ object fMain: TfMain
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 16.000000000000000000
-      Text = 'Scores'
+      Text = 'Scores (F1)'
       TabOrder = 13
       OnClick = bScoresClick
     end
@@ -469,7 +490,7 @@ object fMain: TfMain
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 16.000000000000000000
-      Text = 'Sets'
+      Text = 'Sets (F2)'
       TabOrder = 12
       OnClick = bSetsClick
     end
@@ -481,7 +502,7 @@ object fMain: TfMain
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 16.000000000000000000
-      Text = 'Audio'
+      Text = 'Audio (F3)'
       TabOrder = 11
       OnClick = bAudioClick
     end
@@ -551,16 +572,16 @@ object fMain: TfMain
     end
   end
   object pRightMenu: TPanel
-    Position.X = 540.000000000000000000
+    Position.X = 505.000000000000000000
     Position.Y = 165.000000000000000000
-    Size.Width = 201.000000000000000000
+    Size.Width = 236.000000000000000000
     Size.Height = 276.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 14
     object bAnnotate: TButton
       StyledSettings = [Style, FontColor]
       Hint = 'PDF files'
-      Position.X = 130.000000000000000000
+      Position.X = 165.000000000000000000
       Position.Y = 10.000000000000000000
       Size.Width = 60.000000000000000000
       Size.Height = 60.000000000000000000
@@ -577,7 +598,7 @@ object fMain: TfMain
     object bPlayAudio: TButton
       StyledSettings = [Style, FontColor]
       Hint = 'Sets'
-      Position.X = 130.000000000000000000
+      Position.X = 165.000000000000000000
       Position.Y = 75.000000000000000000
       Size.Width = 60.000000000000000000
       Size.Height = 60.000000000000000000
@@ -593,7 +614,7 @@ object fMain: TfMain
     end
     object bBWW: TButton
       StyledSettings = [Style, FontColor]
-      Position.X = 130.000000000000000000
+      Position.X = 165.000000000000000000
       Position.Y = 205.000000000000000000
       Size.Width = 60.000000000000000000
       Size.Height = 60.000000000000000000
@@ -610,7 +631,7 @@ object fMain: TfMain
     object bMetronome: TButton
       StyledSettings = [Style, FontColor]
       Hint = 'Audio files'
-      Position.X = 130.000000000000000000
+      Position.X = 165.000000000000000000
       Position.Y = 140.000000000000000000
       Size.Width = 60.000000000000000000
       Size.Height = 60.000000000000000000
@@ -626,48 +647,48 @@ object fMain: TfMain
     end
     object Label7: TLabel
       StyledSettings = [Family, Style, FontColor]
-      Position.X = 5.000000000000000000
+      Position.X = 10.000000000000000000
       Position.Y = 32.000000000000000000
-      Size.Width = 110.000000000000000000
+      Size.Width = 140.000000000000000000
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 16.000000000000000000
       TextSettings.HorzAlign = Trailing
-      Text = 'Annotations'
+      Text = 'Annotations (F5)'
       TabOrder = 9
       OnClick = bAnnotateClick
     end
     object Label8: TLabel
       StyledSettings = [Family, Style, FontColor]
-      Position.X = 5.000000000000000000
+      Position.X = 10.000000000000000000
       Position.Y = 97.000000000000000000
-      Size.Width = 110.000000000000000000
+      Size.Width = 140.000000000000000000
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 16.000000000000000000
       TextSettings.HorzAlign = Trailing
-      Text = 'Audio'
+      Text = 'Audio (F6)'
       TabOrder = 8
       OnClick = bAudioClick
     end
     object Label9: TLabel
       StyledSettings = [Family, Style, FontColor]
-      Position.X = 5.000000000000000000
+      Position.X = 10.000000000000000000
       Position.Y = 162.000000000000000000
-      Size.Width = 110.000000000000000000
+      Size.Width = 140.000000000000000000
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 16.000000000000000000
       TextSettings.HorzAlign = Trailing
-      Text = 'Metronome'
+      Text = 'Metronome (F7)'
       TabOrder = 7
       OnClick = bMetronomeClick
     end
     object Label10: TLabel
       StyledSettings = [Family, Style, FontColor]
-      Position.X = 5.000000000000000000
+      Position.X = 10.000000000000000000
       Position.Y = 227.000000000000000000
-      Size.Width = 110.000000000000000000
+      Size.Width = 140.000000000000000000
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       TextSettings.Font.Size = 16.000000000000000000
@@ -679,7 +700,7 @@ object fMain: TfMain
   end
   object tbMetronome: TToolBar
     Position.Y = 36.000000000000000000
-    Size.Width = 800.000000000000000000
+    Size.Width = 1100.000000000000000000
     Size.Height = 36.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 8
@@ -692,7 +713,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 10.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 760.000000000000000000
+      Position.X = 1060.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -852,22 +873,22 @@ object fMain: TfMain
         Align = Left
         TabOrder = 7
         Cursor = crIBeam
-        KeyboardType = NumberPad
         Min = 1.000000000000000000
         Max = 16.000000000000000000
         Value = 1.000000000000000000
+        Position.X = 693.000000000000000000
+        Position.Y = 3.000000000000000000
+        TextSettings.Font.Size = 16.000000000000000000
+        Hint = 
+          'Sound a bass-drum stress on the first of every this many beats (' +
+          '1 = no stress beat)'
         Margins.Left = 8.000000000000000000
         Margins.Top = 3.000000000000000000
         Margins.Bottom = 3.000000000000000000
-        Position.X = 693.000000000000000000
-        Position.Y = 3.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 30.000000000000000000
         Size.PlatformDefault = False
         StyledSettings = [Family, Style, FontColor]
-        TextSettings.Font.Size = 16.000000000000000000
-        TextSettings.HorzAlign = Center
-        Hint = 'Sound a bass-drum stress on the first of every this many beats (1 = no stress beat)'
         ParentShowHint = False
         ShowHint = True
       end
@@ -875,7 +896,7 @@ object fMain: TfMain
   end
   object tbPlayAudio: TToolBar
     Position.Y = 72.000000000000000000
-    Size.Width = 800.000000000000000000
+    Size.Width = 1100.000000000000000000
     Size.Height = 36.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 7
@@ -888,7 +909,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 10.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 760.000000000000000000
+      Position.X = 1060.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000

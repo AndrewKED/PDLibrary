@@ -96,7 +96,8 @@ implementation
 uses
   System.IOUtils, System.DateUtils, System.Math,
   Data.DB, FireDAC.Comp.Client, FireDAC.Stan.Param,
-  Constants, Configuration, Data, App_Ops, Hash_Ops, Score.Annotations;
+  Constants, Configuration, Data, Catalogue.Files, App_Ops, Hash_Ops,
+  Score.Annotations;
 
 const
   CFormatVersion = 1;
@@ -2730,6 +2731,9 @@ begin
       'cannot be imported.' + sLineBreak + FProblems.Text);
   end; // if
 
+  // Matching is by stored hash, so refresh local path and hash first.
+  CheckCatalogueFiles;
+
   FOptions := AOptions;
   FPrompt := APrompt;
   FDetailsSticky := 0;
@@ -2945,6 +2949,13 @@ var
   j: Integer;
 
 begin
+  // Matching is by stored hash, so refresh local path and hash before the
+  // contents list says whether each item is already present.
+  if not IsDamaged then
+  begin
+    CheckCatalogueFiles;
+  end; // if
+
   lines := TStringList.Create;
   try
     if IsDamaged then

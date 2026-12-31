@@ -1,4 +1,4 @@
-<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <PropertyGroup>
         <ProjectGuid>{71375976-B7CC-430A-89B2-D477324469C0}</ProjectGuid>
         <ProjectVersion>20.3</ProjectVersion>
@@ -201,8 +201,8 @@
         <VerInfo_Locale>1033</VerInfo_Locale>
         <Icon_MainIcon>PDLibrary_icon.ico</Icon_MainIcon>
         <VerInfo_AutoIncVersion>true</VerInfo_AutoIncVersion>
-        <VerInfo_Build>78</VerInfo_Build>
-        <VerInfo_Keys>CompanyName=;FileDescription=PDLibrary;FileVersion=1.21.0.78;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.PDLibrary;ProductName=PDLibrary;ProductVersion=1.21.0.78;Comments=</VerInfo_Keys>
+        <VerInfo_Build>92</VerInfo_Build>
+        <VerInfo_Keys>CompanyName=;FileDescription=PDLibrary;FileVersion=1.21.0.92;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.PDLibrary;ProductName=PDLibrary;ProductVersion=1.21.0.78;Comments=</VerInfo_Keys>
         <VerInfo_MinorVer>21</VerInfo_MinorVer>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_1_Win64)'!=''">
@@ -216,8 +216,8 @@
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win32)'!=''">
         <AppDPIAwarenessMode>PerMonitorV2</AppDPIAwarenessMode>
-        <VerInfo_Build>155</VerInfo_Build>
-        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.21.0.155;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.21.0.155;Comments=</VerInfo_Keys>
+        <VerInfo_Build>168</VerInfo_Build>
+        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.21.0.168;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.21.0.155;Comments=</VerInfo_Keys>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <VerInfo_AutoIncVersion>true</VerInfo_AutoIncVersion>
         <VerInfo_Locale>1033</VerInfo_Locale>
@@ -292,8 +292,8 @@
         <DCCReference Include="source\NameSearch.Form.pas">
             <Form>fNameSearch</Form>
         </DCCReference>
-        <DCCReference Include="source\ScoreFilter.Form.pas">
-            <Form>fScoreFilter</Form>
+        <DCCReference Include="source\AudioFilter.Form.pas">
+            <Form>fAudioFilter</Form>
         </DCCReference>
         <DCCReference Include="..\..\DUnits12\Character_Ops.pas"/>
         <DCCReference Include="source\SelectPDFs.Form.pas">
@@ -320,11 +320,16 @@
         <DCCReference Include="source\Migrations.pas"/>
         <DCCReference Include="..\..\DUnits12\DBMigration_Ops.pas"/>
         <DCCReference Include="source\Pdl.Select.pas"/>
+        <DCCReference Include="source\Catalogue.Files.pas"/>
         <DCCReference Include="source\Pdl.Package.pas"/>
         <DCCReference Include="source\Pdl.Importer.pas"/>
         <DCCReference Include="source\Import.Prompt.pas"/>
         <DCCReference Include="source\Import.Form.pas">
             <Form>fImport</Form>
+            <FormType>fmx</FormType>
+        </DCCReference>
+        <DCCReference Include="source\ScoreFilter.Form.pas">
+            <Form>fScoreFilter</Form>
             <FormType>fmx</FormType>
         </DCCReference>
         <RcItem Include="Font Awesome 6 Pro-Solid-900.otf">

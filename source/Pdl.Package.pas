@@ -33,7 +33,7 @@ uses
   System.Classes, System.IOUtils, System.JSON, System.Zip,
   System.Generics.Collections, System.DateUtils,
   Data.DB, FireDAC.Comp.Client, FireDAC.Stan.Param,
-  Constants, Configuration, Data, App_Ops;
+  Constants, Configuration, Data, Catalogue.Files, App_Ops;
 
 const
   CFormatVersion = 1;
@@ -1479,6 +1479,11 @@ begin
   begin
     raise Exception.Create('The package file already exists.');
   end; // if
+
+  // Export identifies files by the stored hash, so refresh path and hash
+  // first. A replaced or moved file would otherwise be packed under the
+  // old hash.
+  CheckCatalogueFiles;
 
   pdfRoot := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
   audioRoot := progConfig.ReadString('Files', 'Audio Dir',

@@ -10,7 +10,10 @@
   some tablets).
 
   Optionally the first of every X beats is a stress beat, sounded as a bass
-  drum instead of the click.
+  drum instead of the click. While a stress beat is defined (X >= 2) and the
+  metronome is playing, a change of tempo waits until that next stress beat,
+  so the current bar finishes at the old speed and the new bar starts at the
+  new one.
 
   TMetronomeTransport wires the engine to a set of controls supplied by the
   host form: play and stop buttons, tempo -/+ buttons, a tempo slider, a
@@ -46,8 +49,13 @@ function TryParseTempo(const AText: string; out ABpm: Integer): Boolean;
 type
   TMetronomeThread = class(TThread)
   private
+    // Written by the UI thread, read by the beat thread. FLock covers a
+    // tempo or stress change that must wait for the next stress beat.
+    FLock: TCriticalSection;
     FTempo: Integer;
     FStressEvery: Integer;
+    FPendingTempo: Integer;
+    FPendingStress: Integer;
     FAppliedStressEvery: Integer;
     FClick: TArray<SmallInt>;
     FStress: TArray<SmallInt>;
@@ -62,6 +70,8 @@ type
     FClickPos: Integer;
     FStressPos: Integer;
     procedure FillBuffer(var ABuffer: TArray<SmallInt>);
+    procedure SetTempo(const AValue: Integer);
+    procedure SetStressEvery(const AValue: Integer);
   protected
     procedure Execute; override;
     procedure TerminatedSet; override;
@@ -69,8 +79,8 @@ type
     constructor Create(const AClick, AStress: TArray<SmallInt>;
       const ATempo, AStressEvery: Integer);
     destructor Destroy; override;
-    property Tempo: Integer read FTempo write FTempo;
-    property StressEvery: Integer read FStressEvery write FStressEvery;
+    property Tempo: Integer read FTempo write SetTempo;
+    property StressEvery: Integer read FStressEvery write SetStressEvery;
   end;
 
   TMetronomeTransport = class(TComponent)
@@ -291,7 +301,10 @@ begin
   FStress := AStress;
   FTempo := ATempo;
   FStressEvery := AStressEvery;
+  FPendingTempo := 0;
+  FPendingStress := 0;
   FAppliedStressEvery := AStressEvery;
+  FLock := TCriticalSection.Create;
   FWake := TEvent.Create(nil, True, False, '');
 end; // Create
 
@@ -307,6 +320,7 @@ end; // Create
 destructor TMetronomeThread.Destroy;
 begin
   FreeAndNil(FWake);
+  FreeAndNil(FLock);
   inherited Destroy;
 end; // Destroy
 
@@ -327,17 +341,98 @@ end; // TerminatedSet
 
 //***************************************************************************
 //
+// OPERATION : Request a new tempo.
+//
+//             While a stress beat is defined, the change waits until the
+//             next stress beat, so the bar in progress finishes at the old
+//             speed. With no stress beat the new tempo is used from the
+//             next buffer, as before. A later request replaces one that is
+//             still waiting.
+//
+// I/P       : AValue : Integer - Beats per minute.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TMetronomeThread.SetTempo(const AValue: Integer);
+begin
+  FLock.Enter;
+  try
+    if FStressEvery >= 2 then
+    begin
+      FPendingTempo := AValue;
+    end // if
+    else
+    begin
+      FTempo := AValue;
+      FPendingTempo := 0;
+    end; // else
+  finally
+    FLock.Leave;
+  end; // try
+end; // SetTempo
+
+//***************************************************************************
+//
+// OPERATION : Request a new stress setting.
+//
+//             If a tempo change is already waiting for the next stress
+//             beat, the stress change waits with it, so both take effect
+//             together when the new bar starts. Otherwise the change is
+//             applied straight away (the next beat becomes the stress
+//             beat). Setting the stress to 1, so that no stress beat
+//             remains, also applies any waiting tempo at once.
+//
+// I/P       : AValue : Integer - Stress the first of every this many beats;
+//             1 means no stress beat.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TMetronomeThread.SetStressEvery(const AValue: Integer);
+begin
+  FLock.Enter;
+  try
+    if AValue <= 1 then
+    begin
+      FStressEvery := AValue;
+      FPendingStress := 0;
+      if FPendingTempo <> 0 then
+      begin
+        FTempo := FPendingTempo;
+        FPendingTempo := 0;
+      end; // if
+    end // if
+    else if FPendingTempo <> 0 then
+    begin
+      FPendingStress := AValue;
+    end // else if
+    else
+    begin
+      FStressEvery := AValue;
+      FPendingStress := 0;
+    end; // else
+  finally
+    FLock.Leave;
+  end; // try
+end; // SetStressEvery
+
+//***************************************************************************
+//
 // OPERATION : Fill one buffer with the next stretch of the metronome sound:
 //             silence, with the click (or, on a stress beat, the bass drum)
 //             starting on the sample where each beat falls.
 //
 //             Beats are counted in samples from the previous beat, so the
-//             tempo is exact and does not drift. The tempo and stress
-//             setting are re-read for every buffer, so a change is heard
-//             within a buffer or two. After a big tempo change the next beat
-//             could already be in the past; it is then played straight away
-//             and timing restarts from there. When the stress setting
-//             changes, the next beat becomes the stress beat.
+//             tempo is exact and does not drift. With no stress beat, the
+//             tempo and stress setting are re-read for every buffer, so a
+//             change is heard within a buffer or two. With a stress beat,
+//             a waiting tempo (and any stress change waiting with it) is
+//             applied on the next stress beat, which starts the new bar at
+//             the new speed. After a big tempo change the next beat could
+//             already be in the past; it is then played straight away and
+//             timing restarts from there. When the stress setting changes
+//             immediately, the next beat becomes the stress beat.
 //
 //             The two sounds are mixed, so a bass drum still ringing when
 //             the next click starts is not cut off.
@@ -352,13 +447,23 @@ procedure TMetronomeThread.FillBuffer(var ABuffer: TArray<SmallInt>);
 var
   samplesPerBeat: Double;
   stressEvery: Integer;
+  tempo: Integer;
+  isStress: Boolean;
+  settingsWaiting: Boolean;
   i: Integer;
   mixed: Integer;
 
 begin
+  FLock.Enter;
+  try
+    tempo := FTempo;
+    stressEvery := FStressEvery;
+  finally
+    FLock.Leave;
+  end; // try
+
   samplesPerBeat := (CClickSampleRate * 60.0) /
-                    Max(FTempo, METRONOME_MIN_TEMPO);
-  stressEvery := FStressEvery;
+                    Max(tempo, METRONOME_MIN_TEMPO);
   if stressEvery <> FAppliedStressEvery then
   begin
     FAppliedStressEvery := stressEvery;
@@ -375,7 +480,51 @@ begin
         FLastBeat := FSamplePos;
       end; // if
 
-      if (stressEvery > 1) and ((FBeatCount mod stressEvery) = 0) then
+      isStress := (stressEvery > 1) and ((FBeatCount mod stressEvery) = 0);
+
+      // The bar in progress has finished: take on a waiting tempo, and a
+      // waiting stress setting, as this stress beat starts the new bar.
+      // Re-read under the lock, because the request may have arrived after
+      // this buffer started.
+      settingsWaiting := False;
+      if isStress then
+      begin
+        FLock.Enter;
+        try
+          settingsWaiting := (FPendingTempo <> 0) or (FPendingStress <> 0);
+        finally
+          FLock.Leave;
+        end; // try
+      end; // if
+
+      if settingsWaiting then
+      begin
+        FLock.Enter;
+        try
+          if FPendingTempo <> 0 then
+          begin
+            FTempo := FPendingTempo;
+            FPendingTempo := 0;
+          end; // if
+          if FPendingStress <> 0 then
+          begin
+            FStressEvery := FPendingStress;
+            FPendingStress := 0;
+          end; // if
+          tempo := FTempo;
+          stressEvery := FStressEvery;
+        finally
+          FLock.Leave;
+        end; // try
+
+        samplesPerBeat := (CClickSampleRate * 60.0) /
+                          Max(tempo, METRONOME_MIN_TEMPO);
+        FAppliedStressEvery := stressEvery;
+        FBeatCount := 0;
+        isStress := stressEvery > 1;
+      end; // if
+
+      if isStress then
       begin
         FStressPos := 0;
       end // if

@@ -85,12 +85,11 @@ var
 implementation
 
 uses
-  System.IOUtils,
   System.StrUtils,
   Data.DB,
   FireDAC.Stan.Param,
   FMX.Grid_Ops,
-  Constants, Configuration, Data, Form.Nested, Str_Ops,
+  Constants, Configuration, Data, Catalogue.Files, Form.Nested, Str_Ops,
   SelectAudio.Form, PlayAudio.Form;
 
 {$R *.fmx}
@@ -385,8 +384,6 @@ end; // LoadLinks
 function TfScoreAudioLinking.ResolveSelectedAudioPath(out AFullPath: string): Boolean;
 var
   row: Integer;
-  rootDir: string;
-  storedPath: string;
 
 begin
   Result := False;
@@ -397,26 +394,9 @@ begin
     Exit;
   end; // if
 
-  storedPath := Trim(linkDetails[row].Path);
-  if storedPath = '' then
+  if not EnsureAudioFile(linkDetails[row].AudioId, AFullPath) then
   begin
-    FMX.Dialogs.ShowMessage('This audio has no file path.');
-    Exit;
-  end; // if
-
-  rootDir := progConfig.ReadString('Files', 'Audio Dir', TPath.GetDocumentsPath);
-  if TPath.IsRelativePath(storedPath) then
-  begin
-    AFullPath := TPath.Combine(rootDir, storedPath);
-  end // if
-  else
-  begin
-    AFullPath := storedPath;
-  end; // else
-
-  if not TFile.Exists(AFullPath) then
-  begin
-    FMX.Dialogs.ShowMessage('File not found: ' + AFullPath);
+    FMX.Dialogs.ShowMessage('The audio file could not be found.');
     AFullPath := '';
     Exit;
   end; // if

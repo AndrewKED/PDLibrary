@@ -26,7 +26,7 @@ uses
   Score.Markup.Overlay,
   Score.Annotations,
   Score.InkPreview,
-  Footswitch.Serial, Audio.Transport, Metronome.Transport;
+  Footswitch.Serial, Audio.Transport, Metronome.Transport, FMX.Edit;
 
 type
   TSetSessionItem = record
@@ -113,6 +113,7 @@ type
     bAudioInfo: TButton;
     cbAudio: TComboBox;
     timEvents: TTimer;
+    StatusPiece: TLabel;
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
@@ -180,6 +181,8 @@ type
     // when the metronome is closed or the PDF is not in the catalogue).
     FMetronomeScoreId: Int64;
     procedure SizeAudioCombo(Sender: TObject);
+    procedure OpenToolbarFromKey(const AKind: TToolbarKind);
+    procedure OpenManageFromKey(const AWhich: Integer);
     procedure ApplyScoreMetronome;
     procedure SaveScoreMetronome;
     procedure SetAnnotating;
@@ -241,8 +244,6 @@ type
     procedure PageTurnBack(Sender: TObject);
     procedure PdfViewerKeyDown(Sender: TObject; var Key: Word;
       var KeyChar: WideChar; Shift: TShiftState);
-    function ResolveScorePdfPath(const AStoredPath: string;
-      out AFullPath: string): Boolean;
   protected
     procedure LoadPdfFile(const AFilePath: string);
     function ProcessCommandLineParams: Boolean;
@@ -262,7 +263,7 @@ uses
   FMX.TextLayout,
   Data.DB,
   FireDAC.Stan.Param, FireDAC.Comp.Client,
-  Configuration, Data, Pdl.Select, Import.Prompt,
+  Configuration, Data, Catalogue.Files, Pdl.Select, Import.Prompt,
   Settings.Form,
   ManageScores.Form, ManageAudio.Form, ManageSets.Form, Import.Form,
   About.Form, TextAnnotation.Form, Colour.Form,
@@ -805,6 +806,11 @@ end; // ReturnToOrigin
 //             to the first Cancel button, even a hidden one on a closed
 //             tool bar.
 //
+//             F5, F6 and F7 open the annotations, audio and metronome tool
+//             bars while a score is on screen (see OpenToolbarFromKey).
+//             F1, F2 and F3 close any open tool bar and open Manage Scores,
+//             Manage Sets or Manage Audio (see OpenManageFromKey).
+//
 // I/P       : Sender : TObject - The form.
 //
 //             Key / KeyChar / Shift - Keystroke details.
@@ -815,6 +821,55 @@ end; // ReturnToOrigin
 procedure TfMain.FormKeyDown(Sender: TObject; var Key: Word;
   var KeyChar: WideChar; Shift: TShiftState);
 begin
+  if ((Shift * [ssShift, ssAlt, ssCtrl, ssCommand]) = []) and
+     (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded then
+  begin
+    case Key of
+      vkF1:
+      begin
+        OpenManageFromKey(1);
+        Key := 0;
+        KeyChar := #0;
+        Exit;
+      end; // vkF1
+      vkF2:
+      begin
+        OpenManageFromKey(2);
+        Key := 0;
+        KeyChar := #0;
+        Exit;
+      end; // vkF2
+      vkF3:
+      begin
+        OpenManageFromKey(3);
+        Key := 0;
+        KeyChar := #0;
+        Exit;
+      end; // vkF3
+      vkF5:
+      begin
+        OpenToolbarFromKey(tkAnnotations);
+        Key := 0;
+        KeyChar := #0;
+        Exit;
+      end; // vkF5
+      vkF6:
+      begin
+        OpenToolbarFromKey(tkPlayAudio);
+        Key := 0;
+        KeyChar := #0;
+        Exit;
+      end; // vkF6
+      vkF7:
+      begin
+        OpenToolbarFromKey(tkMetronome);
+        Key := 0;
+        KeyChar := #0;
+        Exit;
+      end; // vkF7
+    end; // case
+  end; // if
+
   if (Key <> vkEscape) or
      ((Shift * [ssShift, ssAlt, ssCtrl, ssCommand]) <> []) then
   begin
@@ -850,6 +905,99 @@ begin
     end; // tkNone
   end; // case
 end; // FormKeyDown
+
+//***************************************************************************
+//
+// OPERATION : Open a tool bar from its function key.
+//
+//             Does nothing when that tool bar is already open. Otherwise
+//             the same button handler as the right-hand menu is used, so an
+//             open tool bar is closed first in the usual way: annotations
+//             are saved and any move or shape still being dragged is
+//             cancelled, audio is unloaded, and the metronome is stopped.
+//             If the new tool bar cannot open (for example the score has no
+//             linked audio), the tool bar that was open is left as it was.
+//
+// I/P       : AKind : TToolbarKind - The tool bar the key asks for.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.OpenToolbarFromKey(const AKind: TToolbarKind);
+begin
+  if FActiveToolbar = AKind then
+  begin
+    Exit;
+  end; // if
+
+  case AKind of
+    tkAnnotations:
+    begin
+      bAnnotateClick(bAnnotate);
+    end; // tkAnnotations
+    tkPlayAudio:
+    begin
+      bPlayAudioClick(bPlayAudio);
+    end; // tkPlayAudio
+    tkMetronome:
+    begin
+      bMetronomeClick(bMetronome);
+    end; // tkMetronome
+  end; // case
+end; // OpenToolbarFromKey
+
+//***************************************************************************
+//
+// OPERATION : Open a Manage screen from its function key.
+//
+//             Any open tool bar is closed first through its own close
+//             button, so annotations are saved, audio is stopped and the
+//             metronome is stopped, just as when the tool bar is closed
+//             by hand. The Manage screen is then opened the same way as
+//             its button on the left-hand menu. Cancelling there leaves
+//             the score on screen, with the tool bar still closed.
+//
+// I/P       : AWhich : Integer - 1 = Manage Scores, 2 = Manage Sets,
+//             3 = Manage Audio.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.OpenManageFromKey(const AWhich: Integer);
+begin
+  case FActiveToolbar of
+    tkAnnotations:
+    begin
+      bCloseAnnotationsClick(bCloseAnnotations);
+    end; // tkAnnotations
+    tkMetronome:
+    begin
+      bCloseMetronomeClick(bCloseMetronome);
+    end; // tkMetronome
+    tkPlayAudio:
+    begin
+      bClosePlayAudioClick(bClosePlayAudio);
+    end; // tkPlayAudio
+  end; // case
+
+  HideLeftMenu;
+  HideRightMenu;
+
+  case AWhich of
+    1:
+    begin
+      bScoresClick(bScores);
+    end; // 1
+    2:
+    begin
+      bSetsClick(bSets);
+    end; // 2
+    3:
+    begin
+      bAudioClick(bAudio);
+    end; // 3
+  end; // case
+end; // OpenManageFromKey
 
 //***************************************************************************
 //
@@ -1669,7 +1817,6 @@ end; // AudioFullPath
 function TfMain.LoadSelectedAudio(const ASilent: Boolean): Boolean;
 var
   idx: Integer;
-  storedPath: string;
   fullPath: string;
 
 begin
@@ -1680,23 +1827,11 @@ begin
     Exit;
   end; // if
 
-  storedPath := Trim(VarToStr(DataModule1.connection.ExecSQLScalar(
-    'SELECT path FROM audio WHERE id = :pId', [FAudioIds[idx]])));
-  if storedPath = '' then
+  if not EnsureAudioFile(FAudioIds[idx], fullPath) then
   begin
     if not ASilent then
     begin
-      ShowMessage('The linked audio has no file path.');
-    end; // if
-    Exit;
-  end; // if
-
-  fullPath := AudioFullPath(storedPath);
-  if not TFile.Exists(fullPath) then
-  begin
-    if not ASilent then
-    begin
-      ShowMessage('Audio file not found: ' + fullPath);
+      ShowMessage('The linked audio file could not be found.');
     end; // if
     Exit;
   end; // if
@@ -1763,6 +1898,7 @@ var
   info: TStringList;
   instruments: TStringList;
   storedPath: string;
+  fullPath: string;
 
   function Shown(const AValue: string): string;
   begin
@@ -1779,6 +1915,9 @@ begin
   begin
     Exit;
   end; // if
+
+  // Refresh the stored path and hash before the details are read.
+  EnsureAudioFile(FAudioIds[idx], fullPath);
 
   q := TFDQuery.Create(nil);
   info := TStringList.Create;
@@ -2545,6 +2684,8 @@ var
   pageIndex: Integer;
   returnName: string;
   returnTo: TReturnScreen;
+  scoreId: Int64;
+  repairedPath: string;
 
 begin
   mode := progConfig.ReadString('Session', 'Mode', '');
@@ -2577,10 +2718,23 @@ begin
       Exit;
     end; // if
   end // if
-  else if SameText(mode, 'Pdf') and (pdfPath <> '') and
-          TFile.Exists(pdfPath) then
+  else if SameText(mode, 'Pdf') and (pdfPath <> '') then
   begin
-    OpenStandalonePdf(pdfPath, returnTo);
+    if TFile.Exists(pdfPath) then
+    begin
+      OpenStandalonePdf(pdfPath, returnTo);
+    end // if
+    else
+    begin
+      // The remembered file may have been moved. Find the catalogue row
+      // that still holds that path, then repair the path from the hash.
+      scoreId := FindScoreIdByStoredFullPath(pdfPath);
+      if (scoreId < 0) or (not EnsureScoreFile(scoreId, repairedPath)) then
+      begin
+        Exit;
+      end; // if
+      OpenStandalonePdf(repairedPath, returnTo);
+    end; // else
   end // else if
   else
   begin
@@ -2823,49 +2977,6 @@ end; // InSetSession
 
 //***************************************************************************
 //
-// OPERATION : Resolve a stored score path against the configured PDF folder.
-//
-// I/P       : AStoredPath : string - Relative or absolute path from scores.path.
-//
-//             AFullPath : string - Receives the absolute path when Result is True.
-//
-// O/P       : Boolean - True when the resolved file exists.
-//
-//***************************************************************************
-function TfMain.ResolveScorePdfPath(const AStoredPath: string;
-  out AFullPath: string): Boolean;
-var
-  rootDir: string;
-  storedPath: string;
-
-begin
-  Result := False;
-  AFullPath := '';
-  storedPath := Trim(AStoredPath);
-  if storedPath = '' then
-  begin
-    Exit;
-  end; // if
-
-  rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
-  if TPath.IsRelativePath(storedPath) then
-  begin
-    AFullPath := TPath.Combine(rootDir, storedPath);
-  end // if
-  else
-  begin
-    AFullPath := storedPath;
-  end; // else
-
-  Result := TFile.Exists(AFullPath);
-  if not Result then
-  begin
-    AFullPath := '';
-  end; // if
-end; // ResolveScorePdfPath
-
-//***************************************************************************
-//
 // OPERATION : Open a single PDF and clear any active set playlist.
 //
 // I/P       : AFilePath : string - Absolute path of the PDF.
@@ -2902,7 +3013,6 @@ procedure TfMain.OpenSetSession(const ASetId: Int64;
   const AStartIndex: Integer = 0;
   const AReturnTo: TReturnScreen = rsNone);
 var
-  storedPath: string;
   fullPath: string;
   title: string;
   scoreId: Int64;
@@ -2934,7 +3044,7 @@ begin
 
   skipped := 0;
   DataModule1.query.SQL.Text :=
-    'SELECT si.idScore, s.title, s.path ' +
+    'SELECT si.idScore, s.title ' +
     'FROM set_items si ' +
     'LEFT JOIN scores s ON s.id = si.idScore ' +
     'WHERE si.idSet = :idSet ' +
@@ -2946,8 +3056,7 @@ begin
     begin
       scoreId := DataModule1.query.FieldByName('idScore').AsLargeInt;
       title := DataModule1.query.FieldByName('title').AsString;
-      storedPath := Trim(DataModule1.query.FieldByName('path').AsString);
-      if ResolveScorePdfPath(storedPath, fullPath) then
+      if EnsureScoreFile(scoreId, fullPath) then
       begin
         n := Length(FSetItems);
         SetLength(FSetItems, n + 1);
@@ -3031,6 +3140,13 @@ begin
   wasPlaying := keepAudio and (FAudio <> nil) and FAudio.IsPlaying;
 
   FSetItemIndex := AIndex;
+  if not EnsureScoreFile(FSetItems[AIndex].ScoreId,
+       FSetItems[AIndex].PdfPath) then
+  begin
+    ShowMessage('The score file could not be found.');
+    Exit;
+  end; // if
+
   FKeepAudioToolbar := keepAudio;
   FKeepAnnotatingToolbar := annotating;
   try
@@ -3590,6 +3706,7 @@ begin
   begin
     StatusFile.Text := 'No document loaded';
     StatusSet.Visible := False;
+    StatusPiece.Visible := False;
     StatusPage.Visible := False;
     StatusFile.Margins.Left := 10;
     FitStatusLabel(StatusFile);
@@ -3605,13 +3722,15 @@ begin
   if InSetSession then
   begin
     StatusSet.Visible := True;
-    StatusSet.Text := Format('Set: %s - %d/%d',
-      [FSetName, FSetItemIndex + 1, Length(FSetItems)]);
+    StatusPiece.Visible := True;
+    StatusSet.Text := Format('Set: %s', [FSetName]);
+    StatusPiece.Text := Format('Piece: %d/%d', [FSetItemIndex + 1, Length(FSetItems)]);
     StatusFile.Margins.Left := 0;
   end // if
   else
   begin
     StatusSet.Visible := False;
+    StatusPiece.Visible := False;
     StatusFile.Margins.Left := 10;
   end; // else
 
@@ -3619,4 +3738,5 @@ begin
   FitStatusLabel(StatusSet);
   FitStatusLabel(StatusPage);
 end; // UpdateStatusBar
+
 end. // Main.Form

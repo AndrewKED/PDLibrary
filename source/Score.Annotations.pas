@@ -247,8 +247,7 @@ implementation
 uses
   System.JSON, System.IOUtils, System.StrUtils, System.Hash, System.Math,
   FireDAC.Stan.Param,
-  Data,
-  Configuration,
+  Data, Configuration, Catalogue.Files,
   Hash_Ops;
 
 const
@@ -2220,6 +2219,13 @@ begin
   finally
     DataModule1.query.Close;
   end; // try
+
+  // The row was found by path or by the file's current hash. Refresh the
+  // stored hash, or the stored path if the file has been moved.
+  if Result >= 0 then
+  begin
+    EnsureScoreFile(Result, fullPath);
+  end; // if
 end; // FindScoreIdByPdfPath
 
 //***************************************************************************

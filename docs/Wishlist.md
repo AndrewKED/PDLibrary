@@ -2,7 +2,7 @@
 
 Features wanted but not yet done. Delete an item (or the finished part of it) once it lands, so this file only lists what is still to do.
 
-Last updated: 2026-12-22
+Last updated: 2026-12-29
 
 ## Direction
 
@@ -90,3 +90,16 @@ The project is now PDLibrary (`PROGRAM_NAME`, the exe and the About box already 
 - Remove unused code: `Menu.Form` (replaced by the left menu panel; it is still in the project but never created), `Opacity.Form` (no longer used), and the stray `ManagePDFs.Form.pas.truncated.bak` and `ManageAudio.Form.pas.truncated.bak` files in `source`.
 - `SelectPDFs.Form` / `TfSelectPDF` still use the old "PDF" naming where the rest of the program says "score"; rename when convenient.
 - Database migration runner (`DBMigration_Ops`, DUnits12): the MySQL dialect and automated tests are not done ([Database-Migrations.md](Database-Migrations.md)).
+
+## 10. Database check for duplicate scores
+
+A maintenance check, later, that lists score rows which share the same `scores.fileHash`, and rows which share the same `scores.path`. How the duplicates should then be merged or removed can be decided when the check is added.
+
+Two catalogue rows can come to describe the same file in these ways:
+
+- Adding a score whose PDF is already listed warns that the file is already in the catalogue, and still allows a second entry if the user confirms. The two rows then share both the hash and the path.
+- A PDF can be replaced in Explorer with a copy of a file that another score already uses. Once `scores.fileHash` is refreshed to match the file now at `scores.path`, the two rows share the new hash. Their paths stay different if the files are two copies in different places, or become the same path if one file was overwritten with the other.
+- A moved PDF is found again by its stored hash and `scores.path` is updated. If another row already points at that same file, both rows then share the path and the hash.
+- An import, or a manual edit of the database, can also leave two rows with the same hash or the same path.
+
+Until such a check exists, a refreshed hash that matches another score should not be treated as an error during ordinary use.

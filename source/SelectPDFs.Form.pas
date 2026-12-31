@@ -109,7 +109,7 @@ implementation
 uses
   System.IOUtils,
   FireDAC.Stan.Param, Data.DB,
-  Constants, Configuration, Data, Form.Nested,
+  Constants, Configuration, Data, Catalogue.Files, Form.Nested,
   FMX.Grid_Ops, Str_Ops, Character_Ops,
   ScorePreview.Form, NameSearch.Form;
 
@@ -527,8 +527,6 @@ end; // LoadRecords
 function TfSelectPDF.ResolveSelectedPath(out AFullPath: string): Boolean;
 var
   row: Integer;
-  rootDir: string;
-  storedPath: string;
 
 begin
   Result := False;
@@ -539,26 +537,9 @@ begin
     Exit;
   end; // if
 
-  storedPath := Trim(recordDetails[row].Path);
-  if storedPath = '' then
+  if not EnsureScoreFile(recordDetails[row].Id, AFullPath) then
   begin
-    FMX.Dialogs.ShowMessage('This score has no file path.');
-    Exit;
-  end; // if
-
-  rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
-  if TPath.IsRelativePath(storedPath) then
-  begin
-    AFullPath := TPath.Combine(rootDir, storedPath);
-  end // if
-  else
-  begin
-    AFullPath := storedPath;
-  end; // else
-
-  if not TFile.Exists(AFullPath) then
-  begin
-    FMX.Dialogs.ShowMessage('File not found: ' + AFullPath);
+    FMX.Dialogs.ShowMessage('The score file could not be found.');
     AFullPath := '';
     Exit;
   end; // if
@@ -578,8 +559,6 @@ end; // ResolveSelectedPath
 procedure TfSelectPDF.AcceptSelection;
 var
   row: Integer;
-  rootDir: string;
-  storedPath: string;
 
 begin
   row := sgFiles.Selected;
@@ -590,18 +569,11 @@ begin
 
   FSelectedScoreId := recordDetails[row].Id;
   FSelectedFilePath := '';
-  storedPath := Trim(recordDetails[row].Path);
-  if storedPath <> '' then
+  if not EnsureScoreFile(recordDetails[row].Id, FSelectedFilePath) then
   begin
-    rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
-    if TPath.IsRelativePath(storedPath) then
-    begin
-      FSelectedFilePath := TPath.Combine(rootDir, storedPath);
-    end // if
-    else
-    begin
-      FSelectedFilePath := storedPath;
-    end; // else
+    FMX.Dialogs.ShowMessage('The score file could not be found.');
+    FSelectedScoreId := 0;
+    Exit;
   end; // if
 
   ModalResult := mrOk;

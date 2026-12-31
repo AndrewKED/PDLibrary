@@ -31,7 +31,6 @@ type
     bAdd: TButton;
     bEdit: TButton;
     bDelete: TButton;
-    bSearch: TButton;
     bAudio: TButton;
     pEdit: TPanel;
     bAccept: TButton;
@@ -52,6 +51,12 @@ type
     scGenre: TStringColumn;
     bPreview: TButton;
     bExport: TButton;
+    pQuickSearch: TPanel;
+    bEditPreview: TButton;
+    Layout1: TLayout;
+    Label8: TLabel;
+    eQuickSearch: TEdit;
+    bFindAgain: TButton;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
@@ -71,8 +76,10 @@ type
     procedure sbFilterClick(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure bPreviewClick(Sender: TObject);
-    procedure bSearchClick(Sender: TObject);
     procedure bExportClick(Sender: TObject);
+    procedure bEditPreviewClick(Sender: TObject);
+    procedure eQuickSearchChange(Sender: TObject);
+    procedure bFindAgainClick(Sender: TObject);
   private
     { Private declarations }
     type
@@ -107,7 +114,6 @@ type
     procedure TickShownExportRows;
     procedure AcceptExport;
     function CurrentExportTitle: string;
-    procedure RepairFilePaths;
     procedure LoadRecords(const selectId : Int64);
     procedure ShowSelectedRecord;
     procedure UpdateFilterButton;
@@ -126,6 +132,15 @@ type
     function GenreName(const genreId: Integer): string;
     function VerticalScrollBarWidth : Single;
     function ResolveSelectedPath(out AFullPath: string): Boolean;
+    procedure UpdateEditPreviewButton;
+    procedure ShowRepairedScorePath(const ARow: Integer;
+      const AFullPath: string);
+    function ResolveEditPreviewPath(out AFullPath: string): Boolean;
+    procedure ApplyQuickSearch(const AKeepCurrentMatch: Boolean);
+    procedure UpdateFindAgainButton;
+    procedure FindAgain;
+    procedure FindAgainKeyDown(Sender: TObject; var Key: Word;
+      var KeyChar: WideChar; Shift: TShiftState);
     procedure SetupEscapeToCancel;
     procedure EscapeCancelExecute(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word;
@@ -142,12 +157,12 @@ var
 implementation
 
 uses
-  System.IOUtils,
+  System.IOUtils, System.StrUtils,
 {$IFDEF MSWINDOWS}
   WinApi.Windows,
 {$ENDIF}
   FireDAC.Stan.Param, Data.DB,
-  Constants, Configuration, Data,
+  Constants, Configuration, Data, Catalogue.Files,
   ScorePreview.Form, NameSearch.Form, ScoreAudioLinking.Form,
   Pdl.Package,
   Hash_Ops, FMX.Grid_Ops, Str_Ops, Character_Ops;
@@ -234,6 +249,7 @@ begin
     else
       lRelativeFileName.Text := storedPath;
   end; // if
+  UpdateEditPreviewButton;
 end; // ShowSelectedScore
 
 //***************************************************************************
@@ -295,10 +311,23 @@ begin
   cbGenre.HitTest := editing;
   cbGenre.CanFocus := editing;
   bOpenFile.Visible := editing;
+  bEditPreview.Visible := editing;
+  UpdateEditPreviewButton;
 
   sgFiles.Enabled := not editing;
   pOptions.Visible := not editing;
   pEdit.Visible := editing;
+  pQuickSearch.Visible := not editing;
+  eQuickSearch.Enabled := not editing;
+  UpdateFindAgainButton;
+  if editing then
+  begin
+    pBottom.Height := 100;
+  end // if
+  else
+  begin
+    pBottom.Height := 140;
+  end; // else
 end;
 
 //***************************************************************************
@@ -330,9 +359,8 @@ begin
   bView.Visible := not exporting;
   bPreview.Visible := not exporting;
   bExport.Visible := not exporting;
-  bSearch.Visible := True;
   sbFilter.Visible := True;
-  ArrangeLeftControls([bView, bPreview, bAdd, bEdit, bAudio, bSearch,
+  ArrangeLeftControls([bView, bPreview, bAdd, bEdit, bAudio,
     sbFilter, bExport, bDelete]);
 
   pOptions.Visible := True;
@@ -508,108 +536,6 @@ end; // AcceptExport
 
 //***************************************************************************
 //
-// OPERATION : If a stored PDF is no longer at its path, find a file in
-//             the PDF folder with the same SHA-256 and store that path.
-//
-// I/P : None
-//
-// O/P : None
-//
-//***************************************************************************
-procedure TfManageScores.RepairFilePaths;
-type
-  TRecordFile = record
-    Id : Int64;
-    Path : String;
-    FileHash : String;
-  end;
-
-var
-  pdfDir : String;
-  fullBase : String;
-  rows : TArray<TRecordFile>;
-  pdfFiles : TArray<String>;
-  row : Integer;
-  fileIndex : Integer;
-  missing : Boolean;
-  fullFile : String;
-  relativePath : String;
-
-begin
-  pdfDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
-  if not TDirectory.Exists(pdfDir) then
-    Exit;
-
-  DataModule1.query.Close;
-  DataModule1.query.SQL.Text := 'SELECT id, path, fileHash FROM scores';
-  DataModule1.query.Open;
-  try
-    row := 0;
-    while not DataModule1.query.Eof do
-    begin
-      SetLength(rows, row + 1);
-      rows[row].Id := DataModule1.query.FieldByName('id').AsLargeInt;
-      rows[row].Path := DataModule1.query.FieldByName('path').AsString;
-      rows[row].FileHash := DataModule1.query.FieldByName('fileHash').AsString;
-      Inc(row);
-      DataModule1.query.Next;
-    end; // while
-  finally
-    DataModule1.query.Close;
-  end; // try
-
-  missing := False;
-  for row := 0 to High(rows) do
-  begin
-    if TPath.IsRelativePath(rows[row].Path) then
-      fullFile := TPath.Combine(pdfDir, rows[row].Path)
-    else
-      fullFile := rows[row].Path;
-    if not TFile.Exists(fullFile) then
-      missing := True;
-  end; // for
-  if not missing then
-    Exit;
-
-  try
-    pdfFiles := TDirectory.GetFiles(pdfDir, '*.pdf',
-      TSearchOption.soAllDirectories);
-  except
-    Exit;
-  end; // try
-
-  fullBase := IncludeTrailingPathDelimiter(TPath.GetFullPath(
-    ExcludeTrailingPathDelimiter(pdfDir)));
-  for row := 0 to High(rows) do
-  begin
-    if TPath.IsRelativePath(rows[row].Path) then
-      fullFile := TPath.Combine(pdfDir, rows[row].Path)
-    else
-      fullFile := rows[row].Path;
-    if TFile.Exists(fullFile) then
-      Continue;
-
-    for fileIndex := 0 to High(pdfFiles) do
-    begin
-      if not SameText(HashFile(pdfFiles[fileIndex]), rows[row].FileHash) then
-        Continue;
-      relativePath := TPath.GetFullPath(pdfFiles[fileIndex]);
-      if not relativePath.StartsWith(fullBase, True) then
-        Continue;
-      relativePath := relativePath.Substring(fullBase.Length);
-      DataModule1.query.Close;
-      DataModule1.query.SQL.Text :=
-        'UPDATE scores SET path = :path WHERE id = :id';
-      DataModule1.query.ParamByName('path').AsString := relativePath;
-      DataModule1.query.ParamByName('id').AsLargeInt := rows[row].Id;
-      DataModule1.query.ExecSQL;
-      Break;
-    end; // for
-  end; // for
-end; // RepairFilePaths
-
-//***************************************************************************
-//
 // OPERATION : Reload the scores grid in alphabetical order and select
 //             the row with the given id.
 //
@@ -757,11 +683,6 @@ var
   pattern: string;
 
 begin
-{TODO -oAndrew Spencer -cGeneric : Repairing should be a maintenance function, under Settings, - not every time}
-  if not FFilterPreviewing then
-  begin
-    RepairfilePaths;
-  end; // if
 
   if (sortFwd) then
   begin
@@ -944,6 +865,8 @@ begin
   end; // if
   UpdateListStatus;
   LayoutFileColumns;
+  ApplyQuickSearch(True);
+  UpdateFindAgainButton;
 end; // LoadRecords
 
 //***************************************************************************
@@ -989,6 +912,7 @@ begin
   cbGenre.ItemIndex := 0;
   lRelativeFileName.Text := '';
   memNotes.Text := '';
+  UpdateEditPreviewButton;
 
   bOpenFile.SetFocus;
   bOpenFileClick(Sender);
@@ -1175,7 +1099,10 @@ begin
   relativePath := fullPath.Substring(fullBase.Length);
   lRelativeFileName.Text := relativePath;
   if Trim(eName.Text) = '' then
+  begin
     eName.Text := TPath.GetFileNameWithoutExtension(relativePath);
+  end; // if
+  UpdateEditPreviewButton;
 end; // bOpenFileClick
 
 //***************************************************************************
@@ -1192,8 +1119,6 @@ end; // bOpenFileClick
 function TfManageScores.ResolveSelectedPath(out AFullPath: string): Boolean;
 var
   row: Integer;
-  rootDir: string;
-  storedPath: string;
 
 begin
   Result := False;
@@ -1204,26 +1129,9 @@ begin
     Exit;
   end; // if
 
-  storedPath := Trim(recordDetails[row].Path);
-  if storedPath = '' then
+  if not EnsureScoreFile(recordDetails[row].Id, AFullPath) then
   begin
-    FMX.Dialogs.ShowMessage('This score has no file path.');
-    Exit;
-  end; // if
-
-  rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
-  if TPath.IsRelativePath(storedPath) then
-  begin
-    AFullPath := TPath.Combine(rootDir, storedPath);
-  end // if
-  else
-  begin
-    AFullPath := storedPath;
-  end; // else
-
-  if not TFile.Exists(AFullPath) then
-  begin
-    FMX.Dialogs.ShowMessage('File not found: ' + AFullPath);
+    FMX.Dialogs.ShowMessage('The score file could not be found.');
     AFullPath := '';
     Exit;
   end; // if
@@ -1265,54 +1173,377 @@ end; // bPreviewClick
 
 //***************************************************************************
 //
-// OPERATION : Open the centred name search panel and move the scores grid
-//             selection as the user types (case insensitive).
+// OPERATION : Enable the edit preview button when the score being added
+//             or edited has a file that can be looked at.
 //
-// I/P       : Sender : TObject - The Search button.
+//             Adding needs a chosen PDF. Editing an existing score can
+//             still recover a missing file from its stored hash, so the
+//             button stays available whenever a row is selected.
+//
+// I/P       : None
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManageScores.bSearchClick(Sender: TObject);
+procedure TfManageScores.UpdateEditPreviewButton;
 var
-  startRow: Integer;
-  dlg: TfNameSearch;
+  row: Integer;
+
+begin
+  if not editingRecord then
+  begin
+    bEditPreview.Enabled := False;
+    Exit;
+  end; // if
+
+  if addingRecord then
+  begin
+    bEditPreview.Enabled := Trim(lRelativeFileName.Text) <> '';
+    Exit;
+  end; // if
+
+  row := sgFiles.Selected;
+  bEditPreview.Enabled := (row >= 0) and (row < Length(recordDetails));
+end; // UpdateEditPreviewButton
+
+//***************************************************************************
+//
+// OPERATION : Turn a catalogue or details path into an absolute PDF path.
+//
+// I/P       : AStoredPath : string - Relative or absolute path.
+//
+// O/P       : string - Absolute path, or blank when AStoredPath is blank.
+//
+//***************************************************************************
+function EditPreviewFullPath(const AStoredPath: string): string;
+var
+  storedPath: string;
+  rootDir: string;
+
+begin
+  Result := '';
+  storedPath := Trim(AStoredPath);
+  if storedPath = '' then
+  begin
+    Exit;
+  end; // if
+
+  rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
+  if TPath.IsRelativePath(storedPath) then
+  begin
+    Result := TPath.Combine(rootDir, storedPath);
+  end // if
+  else
+  begin
+    Result := storedPath;
+  end; // else
+end; // EditPreviewFullPath
+
+//***************************************************************************
+//
+// OPERATION : Show a repaired PDF path in the details panel, relative to
+//             the configured PDF folder when the file is inside it.
+//
+// I/P       : ARow : Integer - Grid row whose cached path is updated.
+//
+//             AFullPath : string - Absolute path returned by the catalogue
+//             check.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageScores.ShowRepairedScorePath(const ARow: Integer;
+  const AFullPath: string);
+var
+  rootDir: string;
+  fullBase: string;
+  fullPath: string;
+  relativePath: string;
+
+begin
+  rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
+  fullBase := IncludeTrailingPathDelimiter(TPath.GetFullPath(
+    ExcludeTrailingPathDelimiter(rootDir)));
+  fullPath := TPath.GetFullPath(AFullPath);
+  if fullPath.StartsWith(fullBase, True) then
+  begin
+    relativePath := fullPath.Substring(fullBase.Length);
+  end // if
+  else
+  begin
+    relativePath := fullPath;
+  end; // else
+
+  lRelativeFileName.Text := relativePath;
+  if (ARow >= 0) and (ARow < Length(recordDetails)) then
+  begin
+    recordDetails[ARow].Path := relativePath;
+  end; // if
+end; // ShowRepairedScorePath
+
+//***************************************************************************
+//
+// OPERATION : Resolve the PDF currently shown while adding or editing, so
+//             it can be previewed.
+//
+//             When an existing score is still pointing at its stored path,
+//             the path and hash rules are applied first. A repaired path
+//             is written back to the details panel, so Accept stores the
+//             path that was previewed. A newly chosen file is previewed
+//             as chosen; the catalogue is not updated until Accept.
+//
+// I/P       : None
+//
+// O/P       : AFullPath : string - Absolute PDF path when Result is True.
+//
+//             Boolean - True when the PDF can be previewed.
+//
+//***************************************************************************
+function TfManageScores.ResolveEditPreviewPath(out AFullPath: string): Boolean;
+var
+  row: Integer;
+  chosenPath: string;
+  storedPath: string;
+  chosenFull: string;
+  storedFull: string;
+
+begin
+  Result := False;
+  AFullPath := '';
+  chosenPath := Trim(lRelativeFileName.Text);
+
+  if addingRecord then
+  begin
+    if chosenPath = '' then
+    begin
+      FMX.Dialogs.ShowMessage('Choose a PDF file.');
+      Exit;
+    end; // if
+
+    AFullPath := EditPreviewFullPath(chosenPath);
+    if (AFullPath = '') or (not TFile.Exists(AFullPath)) then
+    begin
+      FMX.Dialogs.ShowMessage('The score file could not be found.');
+      AFullPath := '';
+      Exit;
+    end; // if
+
+    Result := True;
+    Exit;
+  end; // if
+
+  row := sgFiles.Selected;
+  if (row < 0) or (row >= Length(recordDetails)) then
+  begin
+    Exit;
+  end; // if
+
+  storedPath := Trim(recordDetails[row].Path);
+  chosenFull := EditPreviewFullPath(chosenPath);
+  storedFull := EditPreviewFullPath(storedPath);
+  if (chosenPath = '') or
+     ((chosenFull <> '') and (storedFull <> '') and
+      SameText(TPath.GetFullPath(chosenFull), TPath.GetFullPath(storedFull))) then
+  begin
+    // Still the catalogue file: refresh path and hash before previewing.
+    if not EnsureScoreFile(recordDetails[row].Id, AFullPath) then
+    begin
+      FMX.Dialogs.ShowMessage('The score file could not be found.');
+      AFullPath := '';
+      Exit;
+    end; // if
+    ShowRepairedScorePath(row, AFullPath);
+    Result := True;
+    Exit;
+  end; // if
+
+  if (chosenFull = '') or (not TFile.Exists(chosenFull)) then
+  begin
+    FMX.Dialogs.ShowMessage('The score file could not be found.');
+    Exit;
+  end; // if
+
+  AFullPath := chosenFull;
+  Result := True;
+end; // ResolveEditPreviewPath
+
+//***************************************************************************
+//
+// OPERATION : Preview the PDF currently chosen while adding or editing.
+//
+// I/P       : Sender : TObject - The edit preview button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageScores.bEditPreviewClick(Sender: TObject);
+var
+  fullPath: string;
+  dlg: TfScorePreview;
+
+begin
+  if not editingRecord then
+  begin
+    Exit;
+  end; // if
+  if not ResolveEditPreviewPath(fullPath) then
+  begin
+    Exit;
+  end; // if
+
+  dlg := TfScorePreview.Create(Self);
+  try
+    dlg.Execute(fullPath);
+  finally
+    FreeAndNil(dlg);
+  end; // try
+end; // bEditPreviewClick
+
+//***************************************************************************
+//
+// OPERATION : Move the scores grid to the first Name that contains the
+//             quick-search text. An empty search leaves the selection
+//             where it is. When AKeepCurrentMatch is True, a selected
+//             row that already matches is left selected.
+//
+// I/P       : AKeepCurrentMatch : Boolean - True after a grid reload, so a
+//             row that still matches is not replaced by an earlier match.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageScores.ApplyQuickSearch(const AKeepCurrentMatch: Boolean);
+var
+  needle: string;
+  row: Integer;
+
+begin
+  needle := Trim(eQuickSearch.Text);
+  if (needle = '') or (sgFiles.RowCount <= 0) then
+  begin
+    Exit;
+  end; // if
+
+  if AKeepCurrentMatch and (sgFiles.Selected >= 0) and
+     (sgFiles.Selected < sgFiles.RowCount) and
+     AnsiContainsText(sgFiles.Cells[1, sgFiles.Selected], needle) then
+  begin
+    Exit;
+  end; // if
+
+  row := NameSearchFindRow(sgFiles, needle, sgFiles.Selected, 1);
+  if row >= 0 then
+  begin
+    sgFiles.Selected := row;
+    sgFiles.ScrollToSelectedCell;
+  end; // if
+end; // ApplyQuickSearch
+
+//***************************************************************************
+//
+// OPERATION : Search the scores grid as the quick-search text changes.
+//
+//             FMX raises OnTyping while the user types, and OnChange when
+//             the edit is finished or focus leaves. Both call this handler.
+//
+// I/P       : Sender : TObject - The quick-search edit.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageScores.eQuickSearchChange(Sender: TObject);
+begin
+  if editingRecord then
+  begin
+    Exit;
+  end; // if
+  ApplyQuickSearch(False);
+  UpdateFindAgainButton;
+end; // eQuickSearchChange
+
+//***************************************************************************
+//
+// OPERATION : Enable Find again only when the scores list can be searched.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageScores.UpdateFindAgainButton;
+begin
+  bFindAgain.Enabled := (not editingRecord) and
+    (Trim(eQuickSearch.Text) <> '') and (sgFiles.RowCount > 0);
+end; // UpdateFindAgainButton
+
+//***************************************************************************
+//
+// OPERATION : Move the scores grid to the next Name that contains the
+//             quick-search text, wrapping to the top after the last match.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageScores.FindAgain;
+var
+  row: Integer;
 
 begin
   if editingRecord then
   begin
     Exit;
   end; // if
-  if sgFiles.RowCount <= 0 then
-  begin
-    Exit;
-  end; // if
 
-  startRow := sgFiles.Selected;
-  dlg := TfNameSearch.Create(Self);
-  try
-    if not dlg.Execute(
-      procedure(const AText: string)
-      var
-        row: Integer;
-      begin
-        row := NameSearchFindRow(sgFiles, AText, startRow, 1);
-        if row >= 0 then
-        begin
-          sgFiles.Selected := row;
-        end; // if
-      end) then
-    begin
-      if (startRow >= 0) and (startRow < sgFiles.RowCount) then
-      begin
-        sgFiles.Selected := startRow;
-      end; // if
-    end; // if
-  finally
-    FreeAndNil(dlg);
-  end; // try
-  ShowSelectedRecord;
-end; // bSearchClick
+  row := NameSearchFindNextRow(sgFiles, eQuickSearch.Text, sgFiles.Selected, 1);
+  if row >= 0 then
+  begin
+    sgFiles.Selected := row;
+    sgFiles.ScrollToSelectedCell;
+  end; // if
+end; // FindAgain
+
+//***************************************************************************
+//
+// OPERATION : Find the next matching score name.
+//
+// I/P       : Sender : TObject - The Find again button, or nil from F3.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageScores.bFindAgainClick(Sender: TObject);
+begin
+  FindAgain;
+  if (not editingRecord) and eQuickSearch.CanFocus then
+  begin
+    eQuickSearch.SetFocus;
+  end; // if
+end; // bFindAgainClick
+
+//***************************************************************************
+//
+// OPERATION : Run Find again when F3 is pressed with no modifier keys.
+//
+// I/P       : Sender : TObject - The control that received the key.
+//
+//             Key / KeyChar / Shift - Keystroke details.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageScores.FindAgainKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+begin
+  if (Key = vkF3) and
+     ((Shift * [ssShift, ssAlt, ssCtrl, ssCommand]) = []) then
+  begin
+    bFindAgainClick(nil);
+    Key := 0;
+    KeyChar := #0;
+  end; // if
+end; // FindAgainKeyDown
 
 //***************************************************************************
 //
@@ -1608,7 +1839,10 @@ procedure TfManageScores.FormActivate(Sender: TObject);
 begin
   LayoutFileColumns;
 
-  sgFiles.SetFocus;
+  if (not editingRecord) and eQuickSearch.CanFocus then
+  begin
+    eQuickSearch.SetFocus;
+  end; // if
 end;
 
 //***************************************************************************
@@ -1659,6 +1893,8 @@ begin
   act.OnExecute := EscapeCancelExecute;
 
   OnKeyDown := FormKeyDown;
+  eQuickSearch.OnKeyDown := FindAgainKeyDown;
+  sgFiles.OnKeyDown := FindAgainKeyDown;
 end; // SetupEscapeToCancel
 
 //***************************************************************************
@@ -1701,6 +1937,12 @@ var
   focusedObj: TObject;
 
 begin
+  FindAgainKeyDown(Sender, Key, KeyChar, Shift);
+  if Key = 0 then
+  begin
+    Exit;
+  end; // if
+
   if exportingRecord and (Key = vkA) and (ssCtrl in Shift) and
      (not (ssAlt in Shift)) then
   begin
@@ -1929,10 +2171,6 @@ end;
 //***************************************************************************
 procedure TfManageScores.sgFilesCellDblClick(const Column: TColumn;
   const Row: Integer);
-var
-  rootDir : String;
-  storedPath : String;
-
 begin
   if editingRecord or exportingRecord then
   begin
@@ -1941,22 +2179,9 @@ begin
   if (Row < 0) or (Row >= Length(recordDetails)) then
     Exit;
 
-  storedPath := Trim(recordDetails[Row].Path);
-  if storedPath = '' then
+  if not EnsureScoreFile(recordDetails[Row].Id, FselectedFilePath) then
   begin
-    FMX.Dialogs.ShowMessage('This score has no file path.');
-    Exit;
-  end; // if
-
-  rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
-  if TPath.IsRelativePath(storedPath) then
-    FselectedFilePath := TPath.Combine(rootDir, storedPath)
-  else
-    FselectedFilePath := storedPath;
-
-  if not TFile.Exists(selectedFilePath) then
-  begin
-    FMX.Dialogs.ShowMessage('File not found: ' + selectedFilePath);
+    FMX.Dialogs.ShowMessage('The score file could not be found.');
     FselectedFilePath := '';
     Exit;
   end; // if

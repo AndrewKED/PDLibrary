@@ -28,7 +28,6 @@ type
     bAdd: TButton;
     bEdit: TButton;
     bDelete: TButton;
-    bSearch: TButton;
     bView: TButton;
     sbFilter: TSpeedButton;
     pEdit: TPanel;
@@ -56,6 +55,11 @@ type
     scPDFName: TStringColumn;
     scGenre: TStringColumn;  scTimeSignature: TStringColumn;
     bExport: TButton;
+    pQuickSearch: TPanel;
+    Layout1: TLayout;
+    Label8: TLabel;
+    eQuickSearch: TEdit;
+    bFindAgain: TButton;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
@@ -80,8 +84,9 @@ type
     procedure sgPDFsSelChanged(Sender: TObject);
     procedure sgSetsResize(Sender: TObject);
     procedure sgPDFsResize(Sender: TObject);
-    procedure bSearchClick(Sender: TObject);
     procedure bExportClick(Sender: TObject);
+    procedure eQuickSearchChange(Sender: TObject);
+    procedure bFindAgainClick(Sender: TObject);
   private
     type
       TSetDetail = record
@@ -131,6 +136,11 @@ type
     procedure SelectSetItemById(const itemId: Int64);
     procedure SwapAdjacentSetItems(const row, otherRow: Integer);
     function EditSetDetails(const ATitle: string; var AName, ANotes: string): Boolean;
+    procedure ApplyQuickSearch(const AKeepCurrentMatch: Boolean);
+    procedure UpdateFindAgainButton;
+    procedure FindAgain;
+    procedure FindAgainKeyDown(Sender: TObject; var Key: Word;
+      var KeyChar: WideChar; Shift: TShiftState);
     procedure SetupEscapeToCancel;
     procedure EscapeCancelExecute(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word;
@@ -146,11 +156,11 @@ var
 implementation
 
 uses
-  System.IOUtils,
+  System.IOUtils, System.StrUtils,
   Data.DB,
   FireDAC.Comp.Client, FireDAC.Stan.Param,
   FMX.Grid_Ops,
-  Constants, Configuration, Data,
+  Constants, Configuration, Data, Catalogue.Files,
   SetEdit.Form, SelectPDFs.Form, ScorePreview.Form, NameSearch.Form,
   Pdl.Package;
 
@@ -699,7 +709,6 @@ begin
   bDelete.Visible := not exporting;
   bView.Visible := not exporting;
   bExport.Visible := not exporting;
-  bSearch.Visible := True;
   sbFilter.Visible := True;
 
   bAddPDF.Visible := not exporting;
@@ -707,7 +716,7 @@ begin
   bMoveDown.Visible := not exporting;
   bRemovePDF.Visible := not exporting;
   bPreviewPDF.Visible := True;
-  ArrangeLeftControls([bView, bAdd, bEdit, bDelete, bSearch, sbFilter,
+  ArrangeLeftControls([bView, bAdd, bEdit, bDelete, sbFilter,
     bExport]);
   ArrangeLeftControls([bPreviewPDF, bAddPDF, bMoveUp, bMoveDown,
     bRemovePDF]);
@@ -901,7 +910,6 @@ var
 begin
   if exportingRecord then
   begin
-    bSearch.Enabled := sgSets.RowCount > 0;
     sbFilter.Enabled := False;
     Exit;
   end; // if
@@ -912,7 +920,6 @@ begin
   bDelete.Enabled := hasSet;
   bView.Enabled := hasSet and (Length(itemDetails) > 0);
   bAddPDF.Enabled := hasSet;
-  bSearch.Enabled := sgSets.RowCount > 0;
   // Filter remains visible but disabled until implemented.
   sbFilter.Enabled := False;
 end; // UpdateSetButtons
@@ -1186,6 +1193,8 @@ begin
   end; // if
   UpdateListStatus;
   LayoutColumns;
+  ApplyQuickSearch(True);
+  UpdateFindAgainButton;
 end; // LoadSets
 
 //***************************************************************************
@@ -1407,59 +1416,140 @@ end; // sbFilterClick
 
 //***************************************************************************
 //
-//  OPERATION :
+// OPERATION : Move the sets grid to the first Name that contains the
+//             quick-search text. An empty search leaves the selection
+//             where it is. When AKeepCurrentMatch is True, a selected
+//             row that already matches is left selected.
 //
-//  I/P       :
-//
-//  O/P       :
-//
-//***************************************************************************
-//***************************************************************************
-//
-// OPERATION : Open the centred name search panel and move the sets grid
-//             selection as the user types (case insensitive).
-//
-// I/P       : Sender : TObject - The Search button.
+// I/P       : AKeepCurrentMatch : Boolean - True after a grid reload, so a
+//             row that still matches is not replaced by an earlier match.
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfManageSets.bSearchClick(Sender: TObject);
+procedure TfManageSets.ApplyQuickSearch(const AKeepCurrentMatch: Boolean);
 var
-  startRow: Integer;
-  dlg: TfNameSearch;
+  needle: string;
+  row: Integer;
 
 begin
-  if sgSets.RowCount <= 0 then
+  needle := Trim(eQuickSearch.Text);
+  if (needle = '') or (sgSets.RowCount <= 0) then
   begin
     Exit;
   end; // if
 
-  startRow := sgSets.Selected;
-  dlg := TfNameSearch.Create(Self);
-  try
-    if not dlg.Execute(
-      procedure(const AText: string)
-      var
-        row: Integer;
-      begin
-        row := NameSearchFindRow(sgSets, AText, startRow, 1);
-        if row >= 0 then
-        begin
-          sgSets.Selected := row;
-        end; // if
-      end) then
-    begin
-      if (startRow >= 0) and (startRow < sgSets.RowCount) then
-      begin
-        sgSets.Selected := startRow;
-      end; // if
-    end; // if
-  finally
-    FreeAndNil(dlg);
-  end; // try
-  ShowSelectedSet;
-end; // bSearchClick
+  if AKeepCurrentMatch and (sgSets.Selected >= 0) and
+     (sgSets.Selected < sgSets.RowCount) and
+     AnsiContainsText(sgSets.Cells[1, sgSets.Selected], needle) then
+  begin
+    Exit;
+  end; // if
+
+  row := NameSearchFindRow(sgSets, needle, sgSets.Selected, 1);
+  if row >= 0 then
+  begin
+    sgSets.Selected := row;
+    sgSets.ScrollToSelectedCell;
+  end; // if
+end; // ApplyQuickSearch
+
+//***************************************************************************
+//
+// OPERATION : Search the sets grid as the quick-search text changes.
+//
+//             FMX raises OnTyping while the user types, and OnChange when
+//             the edit is finished or focus leaves. Both call this handler.
+//
+// I/P       : Sender : TObject - The quick-search edit.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.eQuickSearchChange(Sender: TObject);
+begin
+  ApplyQuickSearch(False);
+  UpdateFindAgainButton;
+end; // eQuickSearchChange
+
+//***************************************************************************
+//
+// OPERATION : Enable Find again only when the sets list can be searched.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.UpdateFindAgainButton;
+begin
+  bFindAgain.Enabled := (Trim(eQuickSearch.Text) <> '') and
+    (sgSets.RowCount > 0);
+end; // UpdateFindAgainButton
+
+//***************************************************************************
+//
+// OPERATION : Move the sets grid to the next Name that contains the
+//             quick-search text, wrapping to the top after the last match.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.FindAgain;
+var
+  row: Integer;
+
+begin
+  row := NameSearchFindNextRow(sgSets, eQuickSearch.Text, sgSets.Selected, 1);
+  if row >= 0 then
+  begin
+    sgSets.Selected := row;
+    sgSets.ScrollToSelectedCell;
+  end; // if
+end; // FindAgain
+
+//***************************************************************************
+//
+// OPERATION : Find the next matching set name.
+//
+// I/P       : Sender : TObject - The Find again button, or nil from F3.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.bFindAgainClick(Sender: TObject);
+begin
+  FindAgain;
+  if eQuickSearch.CanFocus then
+  begin
+    eQuickSearch.SetFocus;
+  end; // if
+end; // bFindAgainClick
+
+//***************************************************************************
+//
+// OPERATION : Run Find again when F3 is pressed with no modifier keys.
+//
+// I/P       : Sender : TObject - The control that received the key.
+//
+//             Key / KeyChar / Shift - Keystroke details.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.FindAgainKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+begin
+  if (Key = vkF3) and
+     ((Shift * [ssShift, ssAlt, ssCtrl, ssCommand]) = []) then
+  begin
+    bFindAgainClick(nil);
+    Key := 0;
+    KeyChar := #0;
+  end; // if
+end; // FindAgainKeyDown
 
 //***************************************************************************
 //
@@ -1661,8 +1751,6 @@ procedure TfManageSets.bPreviewPDFClick(Sender: TObject);
 var
   row: Integer;
   scoreId: Int64;
-  rootDir: string;
-  storedPath: string;
   fullPath: string;
   dlg: TfScorePreview;
 
@@ -1680,41 +1768,9 @@ begin
     Exit;
   end; // if
 
-  DataModule1.query.Close;
-  DataModule1.query.SQL.Text :=
-    'SELECT path FROM scores WHERE id = :id';
-  DataModule1.query.ParamByName('id').AsLargeInt := scoreId;
-  DataModule1.query.Open;
-  try
-    if DataModule1.query.IsEmpty then
-    begin
-      FMX.Dialogs.ShowMessage('The linked score could not be found.');
-      Exit;
-    end; // if
-    storedPath := Trim(DataModule1.query.FieldByName('path').AsString);
-  finally
-    DataModule1.query.Close;
-  end; // try
-
-  if storedPath = '' then
+  if not EnsureScoreFile(scoreId, fullPath) then
   begin
-    FMX.Dialogs.ShowMessage('This score has no file path.');
-    Exit;
-  end; // if
-
-  rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
-  if TPath.IsRelativePath(storedPath) then
-  begin
-    fullPath := TPath.Combine(rootDir, storedPath);
-  end // if
-  else
-  begin
-    fullPath := storedPath;
-  end; // else
-
-  if not TFile.Exists(fullPath) then
-  begin
-    FMX.Dialogs.ShowMessage('File not found: ' + fullPath);
+    FMX.Dialogs.ShowMessage('The score file could not be found.');
     Exit;
   end; // if
 
@@ -1851,6 +1907,8 @@ begin
   act.OnExecute := EscapeCancelExecute;
 
   OnKeyDown := FormKeyDown;
+  eQuickSearch.OnKeyDown := FindAgainKeyDown;
+  sgSets.OnKeyDown := FindAgainKeyDown;
 end; // SetupEscapeToCancel
 
 //***************************************************************************
@@ -1893,6 +1951,12 @@ var
   focusedObj: TObject;
 
 begin
+  FindAgainKeyDown(Sender, Key, KeyChar, Shift);
+  if Key = 0 then
+  begin
+    Exit;
+  end; // if
+
   if exportingRecord and (Key = vkA) and (ssCtrl in Shift) and
      (not (ssAlt in Shift)) then
   begin
@@ -1928,8 +1992,6 @@ begin
 
   // Keep toolbar chrome visible so splitter min-widths stay stable; disable
   // actions that are unused or not yet implemented.
-  bSearch.Visible := True;
-  bSearch.Enabled := False;
   sbFilter.Visible := True;
   sbFilter.Enabled := False;
   bView.Visible := True;
@@ -1947,6 +2009,7 @@ begin
   LoadSplitterSettings;
   UpdateSetButtons;
   UpdateItemButtons;
+  UpdateFindAgainButton;
 end; // FormCreate
 
 //***************************************************************************
@@ -2018,6 +2081,11 @@ begin
   end; // if
 
   LayoutColumnsWhenStyled(0);
+
+  if eQuickSearch.CanFocus then
+  begin
+    eQuickSearch.SetFocus;
+  end; // if
 end; // FormActivate
 
 //***************************************************************************

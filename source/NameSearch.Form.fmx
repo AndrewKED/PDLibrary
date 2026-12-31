@@ -86,6 +86,10 @@ object fNameSearch: TfNameSearch
         TextPrompt = 'Search name'
         OnChange = eSearchChange
         OnTyping = eSearchTyping
+        object Layout3D1: TLayout3D
+          Height = 4.000000000000000000
+          Width = 5.000000000000000000
+        end
       end
     end
   end

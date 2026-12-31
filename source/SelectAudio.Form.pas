@@ -69,7 +69,6 @@ type
       FselectedFilePath : String;
       FScoreId: Int64;
       FMakeDefault: Boolean;
-    procedure RepairFilePaths;
     procedure LoadRecords(const selectId : Int64);
     procedure ShowSelectedRecord;
     function FileAlreadyListed(const fileHash : String;
@@ -96,15 +95,15 @@ var
 implementation
 
 uses
-  System.IOUtils,
   System.StrUtils,
   Data.DB,
 {$IFDEF MSWINDOWS}
   WinApi.Windows,
 {$ENDIF}
   FireDAC.Stan.Param,
-  Constants, Configuration, Data, PlayAudio.Form, NameSearch.Form, Form.Nested,
-  Hash_Ops, FMX.Grid_Ops, Str_Ops;
+  Constants, Configuration, Data, Catalogue.Files, PlayAudio.Form,
+  NameSearch.Form, Form.Nested,
+  FMX.Grid_Ops, Str_Ops;
 
 {$R *.fmx}
 
@@ -167,108 +166,6 @@ end; // FileAlreadyListed
 
 //***************************************************************************
 //
-// OPERATION : If a stored Audio file is no longer at its path, find a file in
-//             the Audio folder with the same SHA-256 and store that path.
-//
-// I/P : None
-//
-// O/P : None
-//
-//***************************************************************************
-procedure TfSelectAudio.RepairfilePaths;
-type
-  TRecordFile = record
-    Id : Int64;
-    Path : String;
-    FileHash : String;
-  end;
-
-var
-  pdfDir : String;
-  fullBase : String;
-  rows : TArray<TRecordFile>;
-  pdfFiles : TArray<String>;
-  row : Integer;
-  fileIndex : Integer;
-  missing : Boolean;
-  fullFile : String;
-  relativePath : String;
-
-begin
-  pdfDir := progConfig.ReadString('Files', 'Audio Dir', TPath.GetDocumentsPath);
-  if not TDirectory.Exists(pdfDir) then
-    Exit;
-
-  DataModule1.query.Close;
-  DataModule1.query.SQL.Text := 'SELECT id, path, fileHash FROM audio';
-  DataModule1.query.Open;
-  try
-    row := 0;
-    while not DataModule1.query.Eof do
-    begin
-      SetLength(rows, row + 1);
-      rows[row].Id := DataModule1.query.FieldByName('id').AsLargeInt;
-      rows[row].Path := DataModule1.query.FieldByName('path').AsString;
-      rows[row].FileHash := DataModule1.query.FieldByName('fileHash').AsString;
-      Inc(row);
-      DataModule1.query.Next;
-    end; // while
-  finally
-    DataModule1.query.Close;
-  end; // try
-
-  missing := False;
-  for row := 0 to High(rows) do
-  begin
-    if TPath.IsRelativePath(rows[row].Path) then
-      fullFile := TPath.Combine(pdfDir, rows[row].Path)
-    else
-      fullFile := rows[row].Path;
-    if not TFile.Exists(fullFile) then
-      missing := True;
-  end; // for
-  if not missing then
-    Exit;
-
-  try
-    pdfFiles := TDirectory.GetFiles(pdfDir, '*.mp3',
-      TSearchOption.soAllDirectories);
-  except
-    Exit;
-  end; // try
-
-  fullBase := IncludeTrailingPathDelimiter(TPath.GetFullPath(
-    ExcludeTrailingPathDelimiter(pdfDir)));
-  for row := 0 to High(rows) do
-  begin
-    if TPath.IsRelativePath(rows[row].Path) then
-      fullFile := TPath.Combine(pdfDir, rows[row].Path)
-    else
-      fullFile := rows[row].Path;
-    if TFile.Exists(fullFile) then
-      Continue;
-
-    for fileIndex := 0 to High(pdfFiles) do
-    begin
-      if not SameText(HashFile(pdfFiles[fileIndex]), rows[row].FileHash) then
-        Continue;
-      relativePath := TPath.GetFullPath(pdfFiles[fileIndex]);
-      if not relativePath.StartsWith(fullBase, True) then
-        Continue;
-      relativePath := relativePath.Substring(fullBase.Length);
-      DataModule1.query.Close;
-      DataModule1.query.SQL.Text :=
-        'UPDATE audio SET path = :path WHERE id = :id';
-      DataModule1.query.ParamByName('path').AsString := relativePath;
-      DataModule1.query.ParamByName('id').AsLargeInt := rows[row].Id;
-      DataModule1.query.ExecSQL;
-      Break;
-    end; // for
-  end; // for
-end; // RepairFilePaths
-
-//***************************************************************************
-//
 // OPERATION : Reload the records grid in alphabetical order and select
 //             the row with the given id.
 //
@@ -284,9 +181,6 @@ var
   selectRow : Integer;
 
 begin
-{TODO -oAndrew Spencer -cGeneric : Repairing should be a maintenance function, under Settings, - not every time}
-  RepairFilePaths;
-
   if (sortFwd) then
   begin
     scTitle.Header := 'Name (ascending alphabetically)';
@@ -470,8 +364,6 @@ end; // bSearchClick
 //***************************************************************************
 procedure TfSelectAudio.bListenClick(Sender: TObject);
 var
-  rootDir : String;
-  storedPath : String;
   fPlayAudio : TfPlayAudio;
 
 begin
@@ -480,26 +372,9 @@ begin
     Exit;
   end; // if
 
-  storedPath := Trim(recordDetails[sgFiles.Row].Path);
-  if storedPath = '' then
+  if not EnsureAudioFile(recordDetails[sgFiles.Row].Id, FselectedFilePath) then
   begin
-    FMX.Dialogs.ShowMessage('This audio has no file path.');
-    Exit;
-  end; // if
-
-  rootDir := progConfig.ReadString('Files', 'Audio Dir', TPath.GetDocumentsPath);
-  if TPath.IsRelativePath(storedPath) then
-  begin
-    FselectedFilePath := TPath.Combine(rootDir, storedPath);
-  end // if
-  else
-  begin
-    FselectedFilePath := storedPath;
-  end; // else
-
-  if not TFile.Exists(selectedFilePath) then
-  begin
-    FMX.Dialogs.ShowMessage('File not found: ' + selectedFilePath);
+    FMX.Dialogs.ShowMessage('The audio file could not be found.');
     FselectedFilePath := '';
     Exit;
   end; // if
@@ -785,8 +660,6 @@ end; // UpdateDefaultCheckbox
 procedure TfSelectAudio.AcceptSelection;
 var
   row: Integer;
-  rootDir: string;
-  storedPath: string;
 
 begin
   row := sgFiles.Selected;
@@ -798,18 +671,11 @@ begin
   FSelectedAudioId := recordDetails[row].Id;
   FMakeDefault := (cbDefault <> nil) and cbDefault.Visible and cbDefault.IsChecked;
   FSelectedFilePath := '';
-  storedPath := Trim(recordDetails[row].Path);
-  if storedPath <> '' then
+  if not EnsureAudioFile(recordDetails[row].Id, FSelectedFilePath) then
   begin
-    rootDir := progConfig.ReadString('Files', 'Audio Dir', TPath.GetDocumentsPath);
-    if TPath.IsRelativePath(storedPath) then
-    begin
-      FSelectedFilePath := TPath.Combine(rootDir, storedPath);
-    end // if
-    else
-    begin
-      FSelectedFilePath := storedPath;
-    end; // else
+    FMX.Dialogs.ShowMessage('The audio file could not be found.');
+    FSelectedAudioId := 0;
+    Exit;
   end; // if
 
   ModalResult := mrOk;

@@ -37,7 +37,7 @@ object fManageScores: TfManageScores
     CanFocus = True
     ClipChildren = True
     Size.Width = 1054.000000000000000000
-    Size.Height = 211.000000000000000000
+    Size.Height = 171.000000000000000000
     Size.PlatformDefault = False
     TextSettings.Font.Size = 16.000000000000000000
     StyledSettings = [Family, Style, FontColor]
@@ -47,8 +47,8 @@ object fManageScores: TfManageScores
     OnSelChanged = sgFilesSelChanged
     OnCellClick = sgFilesCellClick
     OnCellDblClick = sgFilesCellDblClick
-    Viewport.Width = 1034.000000000000000000
-    Viewport.Height = 186.000000000000000000
+    Viewport.Width = 1054.000000000000000000
+    Viewport.Height = 171.000000000000000000
     object ccSelect: TCheckColumn
       Header = 'Select'
       HeaderSettings.StyledSettings = [Family, FontColor]
@@ -94,16 +94,16 @@ object fManageScores: TfManageScores
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-      HeaderSettings.TextSettings.WordWrap = True
+      HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
   end
   object pBottom: TPanel
     Align = Bottom
-    Position.Y = 433.000000000000000000
+    Position.Y = 393.000000000000000000
     Size.Width = 1054.000000000000000000
-    Size.Height = 100.000000000000000000
+    Size.Height = 140.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 2
     object pOptions: TPanel
@@ -157,45 +157,25 @@ object fManageScores: TfManageScores
       end
       object bDelete: TButton
         Align = Left
-        StyledSettings = [Style, FontColor]
+        StyledSettings = [Style]
         Hint = 'Delete'
         Margins.Left = 50.000000000000000000
-        Margins.Top = 10.000000000000000000
-        Margins.Bottom = 10.000000000000000000
-        Position.X = 770.000000000000000000
-        Position.Y = 10.000000000000000000
-        Size.Width = 80.000000000000000000
-        Size.Height = 80.000000000000000000
+        Margins.Top = 20.000000000000000000
+        Margins.Bottom = 20.000000000000000000
+        Position.X = 680.000000000000000000
+        Position.Y = 20.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 7
         Text = #61944
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.FontColor = claDarkred
         TextSettings.Trimming = None
         ParentShowHint = False
         ShowHint = True
         OnClick = bDeleteClick
-      end
-      object bSearch: TButton
-        Align = Left
-        StyledSettings = [Style, FontColor]
-        Hint = 'Search'
-        Margins.Left = 10.000000000000000000
-        Margins.Top = 10.000000000000000000
-        Margins.Bottom = 10.000000000000000000
-        Position.X = 460.000000000000000000
-        Position.Y = 10.000000000000000000
-        Size.Width = 80.000000000000000000
-        Size.Height = 80.000000000000000000
-        Size.PlatformDefault = False
-        TabOrder = 6
-        Text = #61925
-        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-        TextSettings.Font.Size = 30.000000000000000000
-        TextSettings.Trimming = None
-        ParentShowHint = False
-        ShowHint = True
-        OnClick = bSearchClick
       end
       object bAudio: TButton
         Align = Left
@@ -247,7 +227,7 @@ object fManageScores: TfManageScores
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
-        Position.X = 550.000000000000000000
+        Position.X = 460.000000000000000000
         Position.Y = 10.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
@@ -288,7 +268,7 @@ object fManageScores: TfManageScores
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
-        Position.X = 640.000000000000000000
+        Position.X = 550.000000000000000000
         Position.Y = 10.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
@@ -355,6 +335,61 @@ object fManageScores: TfManageScores
         OnClick = bCancelClick
       end
     end
+    object pQuickSearch: TPanel
+      Align = Top
+      Size.Width = 1054.000000000000000000
+      Size.Height = 40.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 2
+      object Layout1: TLayout
+        Align = HorzCenter
+        Position.X = 381.000000000000000000
+        Size.Width = 291.000000000000000000
+        Size.Height = 40.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 1
+        object Label8: TLabel
+          Align = Left
+          Size.Width = 81.000000000000000000
+          Size.Height = 40.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Quick search'
+          TabOrder = 1
+        end
+        object eQuickSearch: TEdit
+          Touch.InteractiveGestures = [LongTap, DoubleTap]
+          Align = Left
+          TabOrder = 2
+          Position.X = 81.000000000000000000
+          Position.Y = 9.000000000000000000
+          Margins.Top = 9.000000000000000000
+          Margins.Bottom = 9.000000000000000000
+          Size.Width = 160.000000000000000000
+          Size.Height = 22.000000000000000000
+          Size.PlatformDefault = False
+          OnChange = eQuickSearchChange
+          OnTyping = eQuickSearchChange
+        end
+        object bFindAgain: TButton
+          Align = Left
+          StyledSettings = [Size, Style, FontColor]
+          Hint = 'Find again (F3)'
+          Margins.Left = 20.000000000000000000
+          Margins.Top = 5.000000000000000000
+          Margins.Bottom = 5.000000000000000000
+          Position.X = 261.000000000000000000
+          Position.Y = 5.000000000000000000
+          Size.Width = 30.000000000000000000
+          Size.Height = 30.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 3
+          Text = #62307
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Trimming = None
+          OnClick = bFindAgainClick
+        end
+      end
+    end
   end
   object gbDetails: TGroupBox
     Align = Bottom
@@ -363,7 +398,7 @@ object fManageScores: TfManageScores
     Margins.Right = 10.000000000000000000
     Margins.Bottom = 10.000000000000000000
     Position.X = 10.000000000000000000
-    Position.Y = 245.000000000000000000
+    Position.Y = 205.000000000000000000
     Size.Width = 1034.000000000000000000
     Size.Height = 178.000000000000000000
     Size.PlatformDefault = False
@@ -371,7 +406,7 @@ object fManageScores: TfManageScores
     TabOrder = 3
     object eName: TEdit
       Touch.InteractiveGestures = [LongTap, DoubleTap]
-      TabOrder = 2
+      TabOrder = 3
       ReadOnly = True
       Position.X = 140.000000000000000000
       Position.Y = 50.000000000000000000
@@ -381,7 +416,7 @@ object fManageScores: TfManageScores
     end
     object eAlternateNames: TEdit
       Touch.InteractiveGestures = [LongTap, DoubleTap]
-      TabOrder = 3
+      TabOrder = 4
       ReadOnly = True
       Position.X = 140.000000000000000000
       Position.Y = 80.000000000000000000
@@ -399,9 +434,9 @@ object fManageScores: TfManageScores
       Size.Width = 270.000000000000000000
       Size.Height = 111.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 8
-      Viewport.Width = 266.000000000000000000
-      Viewport.Height = 107.000000000000000000
+      TabOrder = 9
+      Viewport.Width = 270.000000000000000000
+      Viewport.Height = 111.000000000000000000
     end
     object Name: TLabel
       Position.X = 20.000000000000000000
@@ -410,7 +445,7 @@ object fManageScores: TfManageScores
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Name'
-      TabOrder = 16
+      TabOrder = 17
     end
     object Label1: TLabel
       Position.X = 20.000000000000000000
@@ -419,7 +454,7 @@ object fManageScores: TfManageScores
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Alternative name/s'
-      TabOrder = 14
+      TabOrder = 15
     end
     object Label2: TLabel
       Position.X = 20.000000000000000000
@@ -428,7 +463,7 @@ object fManageScores: TfManageScores
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'File name'
-      TabOrder = 9
+      TabOrder = 10
     end
     object lRelativeFileName: TLabel
       AutoSize = True
@@ -448,12 +483,12 @@ object fManageScores: TfManageScores
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Notes'
-      TabOrder = 15
+      TabOrder = 16
     end
     object bOpenFile: TButton
       Position.X = 100.000000000000000000
       Position.Y = 20.000000000000000000
-      Size.Width = 31.000000000000000000
+      Size.Width = 30.000000000000000000
       Size.Height = 22.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 0
@@ -468,11 +503,11 @@ object fManageScores: TfManageScores
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Time signature'
-      TabOrder = 12
+      TabOrder = 13
     end
     object eTimeSignature: TEdit
       Touch.InteractiveGestures = [LongTap, DoubleTap]
-      TabOrder = 4
+      TabOrder = 5
       ReadOnly = True
       Position.X = 140.000000000000000000
       Position.Y = 110.000000000000000000
@@ -487,7 +522,7 @@ object fManageScores: TfManageScores
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Genre'
-      TabOrder = 10
+      TabOrder = 11
     end
     object cbGenre: TComboBox
       Position.X = 466.000000000000000000
@@ -495,7 +530,7 @@ object fManageScores: TfManageScores
       Size.Width = 190.000000000000000000
       Size.Height = 22.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 6
+      TabOrder = 7
       OnPopup = cbGenrePopup
     end
     object Label6: TLabel
@@ -505,11 +540,11 @@ object fManageScores: TfManageScores
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Composer'
-      TabOrder = 13
+      TabOrder = 14
     end
     object eComposer: TEdit
       Touch.InteractiveGestures = [LongTap, DoubleTap]
-      TabOrder = 7
+      TabOrder = 8
       ReadOnly = True
       Position.X = 140.000000000000000000
       Position.Y = 140.000000000000000000
@@ -524,17 +559,38 @@ object fManageScores: TfManageScores
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Tempo (bpm)'
-      TabOrder = 11
+      TabOrder = 12
     end
     object eTempo: TEdit
       Touch.InteractiveGestures = [LongTap, DoubleTap]
-      TabOrder = 5
+      TabOrder = 6
       ReadOnly = True
       Position.X = 315.000000000000000000
       Position.Y = 110.000000000000000000
       Size.Width = 66.000000000000000000
       Size.Height = 22.000000000000000000
       Size.PlatformDefault = False
+    end
+    object bEditPreview: TButton
+      StyledSettings = [Style, FontColor]
+      Hint = 'Preview'
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Position.X = 685.000000000000000000
+      Position.Y = 95.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 2
+      Text = #61442
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Font.Size = 20.000000000000000000
+      TextSettings.Trimming = None
+      Visible = False
+      ParentShowHint = False
+      ShowHint = True
+      OnClick = bEditPreviewClick
     end
   end
 end

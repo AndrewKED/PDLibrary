@@ -37,7 +37,7 @@ object fManageAudio: TfManageAudio
     CanFocus = True
     ClipChildren = True
     Size.Width = 1054.000000000000000000
-    Size.Height = 211.000000000000000000
+    Size.Height = 171.000000000000000000
     Size.PlatformDefault = False
     TextSettings.Font.Size = 16.000000000000000000
     StyledSettings = [Family, Style, FontColor]
@@ -47,8 +47,8 @@ object fManageAudio: TfManageAudio
     OnSelChanged = sgFilesSelChanged
     OnCellClick = sgFilesCellClick
     OnCellDblClick = sgFilesCellDblClick
-    Viewport.Width = 1034.000000000000000000
-    Viewport.Height = 186.000000000000000000
+    Viewport.Width = 1054.000000000000000000
+    Viewport.Height = 171.000000000000000000
     object ccSelect: TCheckColumn
       Header = 'Select'
       HeaderSettings.StyledSettings = [Family, FontColor]
@@ -115,7 +115,7 @@ object fManageAudio: TfManageAudio
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-      HeaderSettings.TextSettings.WordWrap = True
+      HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
@@ -125,16 +125,16 @@ object fManageAudio: TfManageAudio
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-      HeaderSettings.TextSettings.WordWrap = True
+      HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
   end
   object pBottom: TPanel
     Align = Bottom
-    Position.Y = 433.000000000000000000
+    Position.Y = 393.000000000000000000
     Size.Width = 1054.000000000000000000
-    Size.Height = 100.000000000000000000
+    Size.Height = 140.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 2
     object pOptions: TPanel
@@ -188,45 +188,25 @@ object fManageAudio: TfManageAudio
       end
       object bDelete: TButton
         Align = Left
-        StyledSettings = [Style, FontColor]
+        StyledSettings = [Style]
         Hint = 'Delete'
-        Margins.Left = 10.000000000000000000
-        Margins.Top = 10.000000000000000000
-        Margins.Bottom = 10.000000000000000000
-        Position.X = 280.000000000000000000
-        Position.Y = 10.000000000000000000
-        Size.Width = 80.000000000000000000
-        Size.Height = 80.000000000000000000
+        Margins.Left = 50.000000000000000000
+        Margins.Top = 20.000000000000000000
+        Margins.Bottom = 20.000000000000000000
+        Position.X = 500.000000000000000000
+        Position.Y = 20.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 5
         Text = #61944
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.FontColor = claDarkred
         TextSettings.Trimming = None
         ParentShowHint = False
         ShowHint = True
         OnClick = bDeleteClick
-      end
-      object bSearch: TButton
-        Align = Left
-        StyledSettings = [Style, FontColor]
-        Hint = 'Search'
-        Margins.Left = 10.000000000000000000
-        Margins.Top = 10.000000000000000000
-        Margins.Bottom = 10.000000000000000000
-        Position.X = 370.000000000000000000
-        Position.Y = 10.000000000000000000
-        Size.Width = 80.000000000000000000
-        Size.Height = 80.000000000000000000
-        Size.PlatformDefault = False
-        TabOrder = 4
-        Text = #61925
-        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-        TextSettings.Font.Size = 30.000000000000000000
-        TextSettings.Trimming = None
-        ParentShowHint = False
-        ShowHint = True
-        OnClick = bSearchClick
       end
       object bListen: TButton
         Align = Left
@@ -257,7 +237,7 @@ object fManageAudio: TfManageAudio
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
-        Position.X = 460.000000000000000000
+        Position.X = 280.000000000000000000
         Position.Y = 10.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
@@ -268,6 +248,7 @@ object fManageAudio: TfManageAudio
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
         TextSettings.Trimming = None
+        OnClick = sbFilterClick
       end
       object bExport: TButton
         Align = Left
@@ -276,7 +257,7 @@ object fManageAudio: TfManageAudio
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
-        Position.X = 550.000000000000000000
+        Position.X = 370.000000000000000000
         Position.Y = 10.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
@@ -343,6 +324,61 @@ object fManageAudio: TfManageAudio
         OnClick = bCancelClick
       end
     end
+    object pQuickSearch: TPanel
+      Align = Top
+      Size.Width = 1054.000000000000000000
+      Size.Height = 40.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 2
+      object Layout1: TLayout
+        Align = HorzCenter
+        Position.X = 381.000000000000000000
+        Size.Width = 291.000000000000000000
+        Size.Height = 40.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 1
+        object Label8: TLabel
+          Align = Left
+          Size.Width = 81.000000000000000000
+          Size.Height = 40.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Quick search'
+          TabOrder = 1
+        end
+        object eQuickSearch: TEdit
+          Touch.InteractiveGestures = [LongTap, DoubleTap]
+          Align = Left
+          TabOrder = 2
+          Position.X = 81.000000000000000000
+          Position.Y = 9.000000000000000000
+          Margins.Top = 9.000000000000000000
+          Margins.Bottom = 9.000000000000000000
+          Size.Width = 160.000000000000000000
+          Size.Height = 22.000000000000000000
+          Size.PlatformDefault = False
+          OnChange = eQuickSearchChange
+          OnTyping = eQuickSearchChange
+        end
+        object bFindAgain: TButton
+          Align = Left
+          StyledSettings = [Size, Style, FontColor]
+          Hint = 'Find again (F3)'
+          Margins.Left = 20.000000000000000000
+          Margins.Top = 5.000000000000000000
+          Margins.Bottom = 5.000000000000000000
+          Position.X = 261.000000000000000000
+          Position.Y = 5.000000000000000000
+          Size.Width = 30.000000000000000000
+          Size.Height = 30.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 3
+          Text = #62307
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Trimming = None
+          OnClick = bFindAgainClick
+        end
+      end
+    end
   end
   object gbDetails: TGroupBox
     Align = Bottom
@@ -351,7 +387,7 @@ object fManageAudio: TfManageAudio
     Margins.Right = 10.000000000000000000
     Margins.Bottom = 10.000000000000000000
     Position.X = 10.000000000000000000
-    Position.Y = 245.000000000000000000
+    Position.Y = 205.000000000000000000
     Size.Width = 1034.000000000000000000
     Size.Height = 178.000000000000000000
     Size.PlatformDefault = False
@@ -388,8 +424,8 @@ object fManageAudio: TfManageAudio
       Size.Height = 111.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 5
-      Viewport.Width = 266.000000000000000000
-      Viewport.Height = 107.000000000000000000
+      Viewport.Width = 270.000000000000000000
+      Viewport.Height = 111.000000000000000000
     end
     object Name: TLabel
       Position.X = 20.000000000000000000
@@ -483,7 +519,7 @@ object fManageAudio: TfManageAudio
       Size.Width = 516.000000000000000000
       Size.Height = 26.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 38
+      TabOrder = 37
       object cbChanter: TCheckBox
         Position.Y = 2.000000000000000000
         Size.Width = 100.000000000000000000
